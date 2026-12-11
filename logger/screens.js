@@ -1,6 +1,8 @@
 // Every screen, as markup. A screen is worked out from the app's state and nothing else; taps are handled in app.js,
 // which finds out what was tapped from data-do. SPEC.md section 7.
 
+import { CREDIT, lengthOf, STATES } from '../engine/find-course.js';
+import { courseHandicap, courseOfRound, FEWEST, handicap as workOut, indexText, readIndex, strokesText } from '../engine/handicap.js';
 import {
   CATEGORIES, FEET_LIES, findProblems, findWarnings, holeNames, IdentityError, MISSES, PENALTIES, plannedHoles, recoveryReviewList,
   scoreRound, whyNotEligible,
@@ -57,7 +59,7 @@ const GREEN = html`<svg viewBox="0 0 374 168" preserveAspectRatio="xMaxYMid meet
   ${[[0, 1], [1, 0.8], [2, 0.6], [3, 0.4], [4, 0.22]].map(([i, size]) => html`<path transform="translate(${270 + i * 5} ${92 - i * 3}) scale(${size})" d="M-92 2c-6-40 40-74 96-70s88 40 82 82-60 60-104 50S-86 42-92 2z"/>`)}
   <path class="pin" d="M290 82V26"/><path class="cloth" d="M291 26l30 9-30 10z"/></svg>`;
 
-function home({ drafts, rounds, lastExport, toExport, inBrowser, offline }) {
+function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, offline }) {
   const open = drafts.filter((draft) => !draft.discarded);
   const recent = rounds.filter((round) => !round.archived).slice(0, 3);
   return { body: html`
@@ -70,7 +72,8 @@ function home({ drafts, rounds, lastExport, toExport, inBrowser, offline }) {
       : html`<p class="empty">No rounds yet. Your first one will show up here once it's saved.</p>`}
     <nav class="list">
       ${navRow('rounds', 'Rounds', rounds.length ? plural(rounds.length, 'round') : 'None yet')}
-      ${navRow('courses', 'Courses', 'Yardages and pars')}
+      ${navRow('courses', 'Courses', 'Yardages and ratings')}
+      ${navRow('handicap', 'Handicap', handicapLine(rounds, courses, s))}
       ${navRow('settings', 'Settings', 'Your pace, clubs')}
       ${navRow('exportAll', 'Export', toExport ? `${plural(toExport, 'round')} not exported yet` : lastExport ? `Last done ${prettyDate(lastExport.slice(0, 10))}` : 'Send yourself a copy', toExport > 0)}
     </nav>` };
@@ -105,8 +108,8 @@ function setup({ setup: s, courses }) {
     <section>${heading('Where are you playing?')}
       ${courses.length > 0 && html`<div class="list">${courses.map((course) => html`<button class="row pick" data-do="pickCourse" data-id="${course.id}" aria-pressed="${String(!s.typing && s.course === course.course && s.tees === course.tees)}">
         <span class="grow"><b>${course.course}</b><small>${[course.tees && `${course.tees} tees`, `${course.holes.length} of 18 holes saved`].filter(Boolean).join(', ')}</small></span></button>`)}
-      <button class="row pick" data-do="typeCourse" aria-pressed="${String(s.typing)}"><span class="grow"><b>Another course</b></span></button></div>`}
-      ${!courses.length && html`<p class="hint">No courses yet. Name this one, and each hole's par and yardage will be saved as you play it.</p>`}
+      ${findRow('setup')}<button class="row pick" data-do="typeCourse" aria-pressed="${String(s.typing)}"><span class="grow"><b>Another course</b></span></button></div>`}
+      ${!courses.length && html`<div class="list">${findRow('setup')}</div><p class="hint">Or name it yourself, and each hole's par and yardage will be saved as you play it.</p>`}
       ${s.typing && html`<div class="pair"><label>Course<input data-in="course" value="${s.course}" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="40"></label>
       <label>Tees<input data-in="tees" value="${s.tees}" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="20"></label></div>`}
     </section>
@@ -121,6 +124,79 @@ function setup({ setup: s, courses }) {
     <section><label>Date<input type="date" data-in="date" value="${s.date}"></label></section>
     <footer class="dock">${s.editing ? button('saveSetup', 'Done', { kind: 'big primary', disabled: !ready })
       : button('startRound', ready ? `Start on hole ${s.startingHole}` : 'Pick a course', { kind: 'big primary', disabled: !ready })}</footer>` };
+}
+
+// ---------------------------------------------------------------- finding a course online
+
+const findRow = (from) => html`<button class="row" data-do="findCourse" data-from="${from}"><span class="grow"><b>Find a course online</b><small>Fills in every hole, the rating and the slope</small></span>${icons.GO}</button>`;
+
+function find({ find: f, settings: s }) {
+  if (f.picked) {
+    return { body: html`
+      ${bar('Which tees?', { back: 'leaveFind' })}
+      <p class="hint">${f.picked.name}${f.picked.place && `, ${f.picked.place}`}</p>
+      <div class="list">${f.picked.tees.map((t) => html`<button class="row" data-do="pickTee" data-tee="${t.key}"><span class="grow"><b>${t.name}${t.women && " (women's)"}</b>
+        <small>${[lengthOf(t) && `${lengthOf(t).toLocaleString('en-US')} yards`, t.rating && t.slope && `rated ${t.rating}, slope ${t.slope}`].filter(Boolean).join(', ') || 'Nothing else known'}</small></span>${icons.GO}</button>`)}</div>
+      <p class="credit">${CREDIT}</p>` };
+  }
+  return { body: html`
+    ${bar('Find a course', { back: 'leaveFind' })}
+    <section>${heading('By name')}<input data-in="findWords" data-enter="searchCourses" value="${f.words}" aria-label="Course name" placeholder="Pinehurst No. 2" autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="search" maxlength="60">
+      ${button('searchCourses', f.busy ? 'Looking' : 'Search', { kind: 'big primary', disabled: Boolean(f.busy) })}</section>
+    ${f.message && html`<section class="note bad" role="alert"><p>${f.message}</p></section>`}
+    ${f.results && (f.results.length ? html`<section>${heading(plural(f.results.length, 'course'))}<div class="list">${f.results.map((c) => html`<button class="row" data-do="pickFound" data-id="${c.id}" ${f.busy && html`disabled`}><span class="grow"><b>${c.name}</b><small>${[c.place, c.miles !== undefined && `${c.miles < 10 ? c.miles.toFixed(1) : Math.round(c.miles)} miles`].filter(Boolean).join(', ')}</small></span>${icons.GO}</button>`)}</div></section>`
+      : html`<p class="empty">Nothing by that name. Try fewer words, or type the course in yourself.</p>`)}
+    <section>${heading('Or near you')}<label class="select"><select data-in="state" aria-label="State"><option value="">Pick your state</option>${Object.entries(STATES).map(([code, name]) => html`<option value="${code}" ${s.state === code && html`selected`}>${name}</option>`)}</select></label>
+      ${button('nearMe', f.busy ? 'Looking' : 'Courses near me', { kind: 'big', disabled: Boolean(f.busy) || !s.state })}
+      <p class="hint">Where you are never leaves your phone. The app gets your state's list and works out what's close by itself.</p></section>
+    <p class="credit">${CREDIT}</p>` };
+}
+
+/** What was found, to check before it's saved. */
+function found({ found: f, courses }) {
+  const par = f.holes.reduce((total, h) => total + h.par, 0), yards = f.holes.reduce((total, h) => total + h.yards, 0);
+  const had = courseOfRound(f, courses);
+  return { body: html`
+    ${bar('Does this look right?', { back: 'leaveFound' })}
+    ${f.doubts.length > 0 && html`<section class="note warn">${heading('Worth checking')}${f.doubts.map((d) => html`<p>${d}</p>`)}</section>`}
+    <section><label>Course<input data-in="foundCourse" value="${f.course}" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="40"></label>
+      <div class="trio"><label>Tees<input data-in="foundTees" value="${f.tees}" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="20"></label>
+      <label>Rating<input data-in="foundRating" value="${f.rating}" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="4"></label>
+      <label>Slope<input data-in="foundSlope" value="${f.slope}" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3"></label></div></section>
+    ${f.holes.length > 0 && html`<section>${heading(`Par ${par}, ${yards.toLocaleString('en-US')} yards`, 'Tap a hole to change it')}
+      <div class="list">${f.holes.map((h) => html`<button class="row slim" data-do="foundHole" data-hole="${h.number}"><span class="badge small">${h.number}</span><span class="grow"><b>${h.yards} yards</b></span><small>Par ${h.par}</small>${icons.GO}</button>`)}</div>
+      ${f.holes.length === 18 && button('swapNines', 'Swap the front and back nines', { kind: 'plain' })}</section>`}
+    ${had && html`<p class="hint">You already have ${had.course}${had.tees && `, ${had.tees} tees`}. Saving updates it. Rounds you've played there don't change.</p>`}
+    <footer class="dock">${f.problem && html`<p class="alert" role="alert">${f.problem}</p>`}${button('saveFound', had ? 'Update the course' : 'Save the course', { kind: 'big primary' })}</footer>` };
+}
+
+// ---------------------------------------------------------------- handicap
+
+const officialIndex = (s) => readIndex(s.officialIndex) ?? null;
+
+function handicapLine(rounds, courses, s) {
+  const { index, scores } = workOut(rounds, courses, { official: officialIndex(s) });
+  return index === null ? `${plural(FEWEST - scores, 'more round')} to go` : `${indexText(index)} estimated`;
+}
+
+function handicap({ rounds: all, courses, settings: s }) {
+  const official = officialIndex(s);
+  const { index, counts, scores, rows } = workOut(all, courses, { official });
+  const known = official ?? index;
+  const rated = courses.filter((c) => c.rating && c.slope && c.holes.length === 18);
+  const unrated = rows.some((r) => r.why?.includes('rating'));
+  return { body: html`
+    ${bar('Handicap')}
+    <section class="hero"><div><p class="big">${index === null ? html`${scores}<i> of ${FEWEST}</i>` : indexText(index)}</p><small>${index === null ? `rounds so far. It takes ${FEWEST}.` : 'estimated handicap index'}</small></div>
+      ${official !== null && html`<div><p class="big">${indexText(official)}</p><small>official</small></div>`}</section>
+    ${counts && html`<p class="hint">${counts.use === 1 ? 'Your best round' : `The best ${counts.use}`} of your last ${Math.min(scores, 20)}${counts.adjust ? `, less ${-counts.adjust} while there are only a few` : ''}.</p>`}
+    ${unrated && html`<section class="note warn"><p>Some rounds can't count until their course has a rating and slope. Add them on the course's page.</p></section>`}
+    <section>${heading('Your official index', 'From GHIN, like +2.1')}<input data-in="officialIndex" value="${s.officialIndex}" aria-label="Official index" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="5"><p class="hint">Stays on this phone.</p></section>
+    ${known !== null && rated.length > 0 && html`<section>${heading('Strokes you get', 'A plus means you give them')}<div class="list">${rated.map((c) => html`<div class="row"><span class="grow"><b>${c.course}</b><small>${c.tees && `${c.tees} tees`}</small></span><span class="figure"><b>${strokesText(courseHandicap(known, { ...c, par: c.holes.reduce((t, h) => t + h.par, 0) }))}</b></span></div>`)}</div></section>`}
+    <section>${heading('Round by round', rows.length ? 'The filled ones count' : '')}${rows.length ? html`<div class="list">${rows.map((r) => html`<button class="row" data-do="openRound" data-id="${r.round.id}"><span class="grow"><b>${r.round.course || 'Round'}</b>
+      <small>${prettyDate(r.round.date)}${r.score !== null && `, ${r.score}`}</small>${r.why ? html`<small>Doesn't count because ${r.why}</small>` : r.yardsOff !== null && html`<small>Played ${Math.abs(r.yardsOff)} yards ${r.yardsOff < 0 ? 'shorter' : 'longer'} than it's rated, so this looks a little ${r.yardsOff < 0 ? 'better' : 'worse'} than it was</small>`}</span>
+      ${r.differential !== null && html`<span class="diff ${r.used && 'used'}">${indexText(r.differential)}</span>`}</button>`)}</div>` : html`<p class="empty">No rounds yet.</p>`}</section>
+    <p class="hint">This is an estimate from the published rules. The official number comes from GHIN, which also adjusts for the day's conditions. Practice and nine-hole rounds are left out.</p>` };
 }
 
 // ---------------------------------------------------------------- 3, 4 and 5. a hole
@@ -420,8 +496,9 @@ function rounds({ rounds: all, drafts }) {
 function courses({ courses: all }) {
   return { body: html`
     ${bar('Courses')}
+    <div class="list">${findRow('courses')}</div>
     ${all.length ? html`<div class="list">${all.map((course) => html`<button class="row" data-do="openCourse" data-id="${course.id}"><span class="grow"><b>${course.course}</b><small>${[course.tees && `${course.tees} tees`, `${course.holes.length} of 18 holes`].filter(Boolean).join(', ')}</small></span>${icons.GO}</button>`)}</div>`
-      : html`<p class="empty">No courses yet. Start a round on a new one, and it'll be saved hole by hole as you play.</p>`}
+      : html`<p class="empty">No courses yet. Find one, or start a round on a new one and it'll be saved hole by hole as you play.</p>`}
     <p class="hint">Changing a course never changes a round you've already played.</p>` };
 }
 
@@ -429,6 +506,7 @@ function course({ openCourse }) {
   const holes = Array.from({ length: 18 }, (_, i) => openCourse.holes.find((h) => h.number === i + 1) ?? { number: i + 1 });
   return { body: html`
     ${bar(openCourse.course, { back: 'courses' })}
+    <section class="list">${navRow('askRating', openCourse.rating ? `Rating ${openCourse.rating}, slope ${openCourse.slope}` : 'Rating and slope', openCourse.rating ? 'Tap to change' : 'Needed for your handicap')}</section>
     <p class="hint">${openCourse.tees ? `${openCourse.tees} tees. ` : ''}Tap a hole to change it.</p>
     <div class="list">${holes.map((h) => html`<button class="row slim" data-do="courseHole" data-hole="${h.number}"><span class="badge small">${h.number}</span>
       <span class="grow">${h.yards ? html`<b>${h.yards} yards</b>` : html`<small>Not saved yet</small>`}</span>
@@ -445,6 +523,7 @@ function settings({ settings: s, offline }) {
     <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
       <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div></section>
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
+    <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>
     <p class="hint">Made by Miles C and Claude.</p>` };
 }
 
@@ -523,14 +602,17 @@ const SHEETS = {
     return html`${sheetTitle(lie === 'tee' ? 'Club off the tee' : 'Which club?')}<div class="grid ${list.length > 3 ? '' : 'three'}">${list.map((club) => html`<button data-do="pickClub" data-value="${club}">${capital(club)}</button>`)}</div>
       ${button('pickClub', 'Skip it', { kind: 'big' })}`;
   },
-  changeHole: ({ sheet }) => html`${sheetTitle(`Hole ${sheet.number}`, sheet.course ? 'Saved for this course' : 'Just for this round')}
+  changeHole: ({ sheet }) => html`${sheetTitle(`Hole ${sheet.number}`, sheet.course || sheet.found ? 'Saved for this course' : 'Just for this round')}
     <div class="block"><h2>Par</h2>${choices('sheetSet', { 3: '3', 4: '4', 5: '5' }, sheet.par, { name: 'par' })}</div>
     ${sheet.course && sheet.par !== 3 && html`<div class="block"><h2>Shape</h2>${choices('sheetSet', { true: 'Straight', false: 'Dogleg' }, sheet.straight, { name: 'straight' })}</div>`}
     ${readout(sheet.yards, 'yards')}${keypad({ lie: 'tee' })}${button('saveHoleChange', 'Save', { kind: 'big primary', disabled: !(sheet.par && Number(sheet.yards) > 0) })}`,
+  rating: ({ sheet }) => html`${sheetTitle('Rating and slope', 'From the scorecard, for your tees')}
+    <div class="pair"><label>Rating<input data-in="rating" value="${sheet.rating}" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="4"></label><label>Slope<input data-in="slope" value="${sheet.slope}" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="3"></label></div>
+    ${sheet.problem && html`<p class="alert" role="alert">${sheet.problem}</p>`}${button('saveRating', 'Save', { kind: 'big primary' })}`,
   startingHole: ({ setup: s }) => html`${sheetTitle('Starting hole')}<div class="grid">${plannedHoles({ holesPlanned: 18 }).map((n) => html`<button data-do="setupSet" data-name="startingHole" data-value="${n}" aria-pressed="${String(s.startingHole === n)}">${n}</button>`)}</div>`,
   askDiscard: ({ draft }) => html`${sheetTitle(draft.baseVersion ? 'Throw away this edit?' : 'Throw away this round?', draft.baseVersion ? 'The saved round stays as it was.' : 'You can get it back from Rounds.')}
     ${button('discard', 'Throw it away', { kind: 'big danger' })}${button('closeSheet', 'Keep it', { kind: 'big' })}`,
   askRemove: () => html`${sheetTitle('Remove it from your stats?', 'It stays saved, and you can put it back.')}${button('removeRound', 'Remove it', { kind: 'big danger' })}${button('closeSheet', 'Keep it', { kind: 'big' })}`,
 };
 
-const SCREENS = { home, setup, hole, review, round, rounds, courses, course, settings, elsewhere, cantOpen };
+const SCREENS = { home, setup, find, found, handicap, hole, review, round, rounds, courses, course, settings, elsewhere, cantOpen };

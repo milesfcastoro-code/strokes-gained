@@ -1,6 +1,8 @@
 // The phone logger: what's on the screen, and what each tap does. It shows and collects; every strokes gained number
 // comes from engine/ (SPEC.md R4).
 
+import { courseTees, coursesNear, doubts, lengthOf, mergeCourse, readRating, searchCourses, swapNines } from '../engine/find-course.js';
+import { courseOfRound, ratingToKeep, readIndex } from '../engine/handicap.js';
 import { findWarnings, scoreRound } from '../engine/index.js';
 import { exportName, makeExport, onlyRound, readExport } from './backup.js';
 import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
@@ -30,6 +32,8 @@ const state = {
   asked: [],         // tags the review screen is asking for
   openRound: null,
   openCourse: null,
+  find: null,        // the course search: { from, words, results, picked, message }
+  found: null,       // a course it found, being checked before it's saved
   trouble: null,     // what to say while saving isn't working
   offline: null,     // { ready, update }: see copyApp
   replaced: false,   // the app has been opened somewhere else, so this copy has stopped
@@ -128,8 +132,12 @@ async function keepRound(round, { finishesDraft }) {
 /** Save one hole's usual par, yardage or shape to a course, as a new version. */
 async function keepCourseHole(course, number, details) {
   const changed = withHole(course, number, details);
-  if (sameHoles(course, changed)) return course;
-  const saved = { ...changed, version: course.version + 1, savedAt: new Date().toISOString() };
+  return sameHoles(course, changed) ? course : keepCourse(changed);
+}
+
+/** Save a course as its next version. */
+async function keepCourse(course) {
+  const saved = { ...course, version: course.version + 1, savedAt: new Date().toISOString() };
   await store.saveCourse(saved);
   state.courses = latest([...state.courses, saved]);
   return saved;
@@ -175,6 +183,7 @@ const valueOf = (text) => VALUES[text] ?? (/^\d+$/.test(text) ? Number(text) : t
 const taps = {
   home: () => go('home', { draft: null }),
   rounds: () => go('rounds'),
+  handicap: () => go('handicap'),
   courses: () => go('courses'),
   settings: () => go('settings'),
   closeSheet: () => { state.sheet = null; },
@@ -222,6 +231,54 @@ const taps = {
   },
   leaveSetup: () => taps.review(),
 
+  // ---- finding a course online
+  findCourse: ({ from }) => go('find', { find: { from, words: '', results: null, picked: null, message: '' }, found: null }),
+  leaveFind() {
+    if (state.find.picked) state.find.picked = null;
+    else go(state.find.from);
+  },
+  searchCourses: () => searching(() => searchCourses(state.find.words)),
+  nearMe: () => searching(async () => {
+    const near = state.settings.state;
+    const spot = await whereIAm();
+    return coursesNear(near, spot);
+  }),
+  pickFound: ({ id }) => finding(async () => {
+    const course = state.find.results.find((c) => c.id === id);
+    const tees = await courseTees(id);
+    if (!tees.length) throw new Error(`It doesn't have any tees for ${course.name}. You'll have to type that one in.`);
+    return { picked: { ...course, tees } };
+  }),
+  pickTee({ tee: key }) {
+    const tee = state.find.picked.tees.find((t) => t.key === key);
+    const { rating, slope, holes } = tee;
+    go('found', { found: {
+      course: state.find.picked.name, tees: tee.women ? `${tee.name} (women's)` : tee.name,
+      rating: String(rating ?? ''), slope: String(slope ?? ''), ratedYards: holes.length === 18 ? lengthOf(tee) : null, holes, doubts: doubts(tee), problem: '',
+    } });
+  },
+  leaveFound: () => go('find'),
+  swapNines() { state.found.holes = swapNines(state.found.holes); },
+  foundHole({ hole }) {
+    const { number, par, yards } = state.found.holes.find((h) => h.number === Number(hole));
+    sheet('changeHole', { number, par, yards: String(yards), straight: null, found: true });
+  },
+  async saveFound() {
+    const { course, tees, ratedYards, holes } = state.found;
+    const { rating, slope, problem } = readRating(state.found.rating, state.found.slope);
+    const id = courseId(course, tees);
+    state.found.problem = !id ? 'Give the course a name.' : problem ?? '';
+    if (state.found.problem) return;
+    const had = state.courses.find((c) => c.id === id);
+    const known = had ?? blankCourse(course, tees);
+    const saved = await keepCourse(mergeCourse(known, { course: known.course, tees: known.tees, rating, slope, ratedYards, holes }));
+    if (state.find.from === 'setup') {
+      Object.assign(state.setup, { course: saved.course, tees: saved.tees, typing: false });
+      go('setup');
+    } else go('course', { openCourse: saved });
+    say(had ? 'Course updated.' : 'Course saved.');
+  },
+
   // ---- a hole that isn't saved yet
   newHoleSet({ name, value }) { state.newHole[name] = valueOf(value); },
   async saveHole() {
@@ -243,8 +300,12 @@ const taps = {
   },
   sheetSet({ name, value }) { state.sheet[name] = valueOf(value); },
   async saveHoleChange() {
-    const { number, par, yards, straight, course } = state.sheet;
+    const { number, par, yards, straight, course, found } = state.sheet;
     state.sheet = null;
+    if (found) {
+      state.found.holes = state.found.holes.map((h) => (h.number === number ? { ...h, par, yards: Number(yards) } : h));
+      return undefined;
+    }
     if (!course) return keep(log.setHole(state.draft, number, { par, yards: Number(yards) }));
     state.openCourse = await keepCourseHole(state.openCourse, number, { par, yards: Number(yards), straight: par === 3 ? null : straight });
   },
@@ -354,7 +415,7 @@ const taps = {
   async saveRound() {
     const before = savedVersion(state.draft.id);
     const logged = log.toRound(state.draft);
-    const round = { ...before, ...logged, warnings: findWarnings(logged), version: (before?.version ?? 0) + 1, savedAt: new Date().toISOString() };
+    const round = { ...rated(before, logged), warnings: findWarnings(logged), version: (before?.version ?? 0) + 1, savedAt: new Date().toISOString() };
     scoreRound(round); // C6: throws instead of saving if strokes gained doesn't add up
     await keepRound(round, { finishesDraft: true });
     go('round', { draft: null, openRound: round });
@@ -390,6 +451,17 @@ const taps = {
     const known = state.openCourse.holes.find((h) => h.number === number);
     sheet('changeHole', { number, par: known?.par ?? null, yards: String(known?.yards ?? ''), straight: known?.straight ?? null, course: true });
   },
+  askRating: () => sheet('rating', { rating: String(state.openCourse.rating ?? ''), slope: String(state.openCourse.slope ?? ''), problem: '' }),
+  async saveRating() {
+    const { rating, slope, problem } = readRating(state.sheet.rating, state.sheet.slope);
+    if (problem) {
+      state.sheet.problem = problem;
+      return;
+    }
+    const { rating: _, slope: __, ...rest } = state.openCourse;
+    state.sheet = null;
+    state.openCourse = await keepCourse({ ...rest, ...(rating && { rating, slope }) });
+  },
   setSetting: ({ name, value }) => changeSettings({ [name]: valueOf(value) }),
 
   // ---- the app itself
@@ -400,6 +472,40 @@ const taps = {
   exportAll: async () => exportFile(await store.load(), exportName()),
   exportRound: async () => exportFile(onlyRound(await store.load(), state.openRound.id), `${state.openRound.id}.json`, { all: false }),
 };
+
+/** A round ready to save, with the rating and slope it was played at. Editing one later doesn't change those, unless it was really played somewhere else. */
+function rated(before, logged) {
+  const { rating, slope, ratedYards, ...rest } = before ?? {};
+  const sameCourse = before && courseOfRound(before, [logged]);
+  return { ...rest, ...logged, ...(sameCourse && rating ? ratingToKeep(before) : ratingToKeep(courseOf(logged))) };
+}
+
+/** Ask the course list something. What it says, or why it couldn't, goes on the screen. */
+async function finding(doing) {
+  const { find } = state;
+  Object.assign(find, { message: '', busy: true });
+  try {
+    Object.assign(find, await doing());
+  } catch (error) {
+    find.message = error.message;
+  } finally {
+    find.busy = false;
+  }
+}
+const searching = (doing) => finding(async () => {
+  Object.assign(state.find, { results: null, picked: null });
+  return { results: await doing() };
+});
+
+/** Where the phone is. Only ever used on the phone, to sort a list. */
+function whereIAm() {
+  if (!state.settings.state) throw new Error('Pick your state first.');
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error("This phone can't say where it is. Search by name instead."));
+    navigator.geolocation.getCurrentPosition(({ coords }) => resolve(coords),
+      () => reject(new Error("The app isn't allowed to see where you are. Search by name instead.")), { timeout: 15_000, maximumAge: 600_000 });
+  });
+}
 
 async function setArchived(archived) {
   const round = { ...state.openRound, archived, version: state.openRound.version + 1, savedAt: new Date().toISOString() };
@@ -453,6 +559,18 @@ const boxes = {
   course: (value) => { state.setup.course = value; },
   tees: (value) => { state.setup.tees = value; },
   date: (value) => { state.setup.date = value; },
+  findWords: (value) => { state.find.words = value; },
+  state: (value) => changeSettings({ state: value }),
+  foundCourse: (value) => { state.found.course = value; },
+  foundTees: (value) => { state.found.tees = value; },
+  foundRating: (value) => { state.found.rating = value; },
+  foundSlope: (value) => { state.found.slope = value; },
+  rating: (value) => { state.sheet.rating = value; },
+  slope: (value) => { state.sheet.slope = value; },
+  officialIndex(value) {
+    if (readIndex(value) !== undefined) return changeSettings({ officialIndex: value.trim() });
+    return undefined;
+  },
   note: (value) => keep(log.setDetails(state.draft, { note: value })),
   feetPerPace(value) {
     const feet = Number(value);
@@ -494,6 +612,14 @@ app.addEventListener('click', (event) => {
 app.addEventListener('input', (event) => {
   const box = event.target.dataset.in;
   if (boxes[box]) attempt(() => boxes[box](event.target.value));
+});
+
+// Return on the keyboard presses the button that goes with the box.
+app.addEventListener('keydown', (event) => {
+  const does = event.target.dataset?.enter;
+  if (event.key !== 'Enter' || !does) return;
+  event.target.blur();
+  attempt(() => taps[does]({}));
 });
 
 app.addEventListener('change', (event) => {
