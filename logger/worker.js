@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'db343849747f';
+const VERSION = '9c6b6c348c11';
 const FILES = {
   "index.html": "586963515f2f37117fce3a894ca13dc48ff95c4a9eb6c43393cc0ad7a36d07af",
   "style.css": "a18820a831dc581aa3af9855ef5660d33df4a42244b9358ae029cc57f1cde3de",
@@ -15,7 +15,7 @@ const FILES = {
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
   "round.js": "3191628bd39ca14f0a12191bd2384b51f9f9df2a27fa9461c3553bb7c7b96b3c",
-  "screens.js": "bf572a7a1f84a9e5c2815cbcb28614512e5c84db0f223f1767362dde04ec7c83",
+  "screens.js": "d4da72fff154c9a80f23b1274dffb41f8e45d458d994c14c80f95c5a5ea772a6",
   "store.js": "0a7a03dc6b827ae3c523a7d1e7489f6fbf3cf321bb338510996ce4120874ee8d",
   "ui.js": "e86d9718e52c8c734efb3099ef574071c381885379ee64ddb1e3931a79e38a7a",
   "words.js": "e18e1353d000b0c2eee0a328ff1e2c3ac749d076e22aeafdeb1cbcefa20568b9",

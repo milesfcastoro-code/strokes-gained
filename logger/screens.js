@@ -52,7 +52,7 @@ const gained = (n) => html`<b class="sg ${gainClass(n)}">${gain(n)}</b>`;
 // ---------------------------------------------------------------- 1. home
 
 /** A green as a yardage book draws one: contours, and the pin. */
-const GREEN = html`<svg viewBox="0 0 374 168" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+const GREEN = html`<svg viewBox="0 0 374 168" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
   <path class="fill" d="M178 94c-6-40 40-74 96-70s88 40 82 82-60 60-104 50-68-22-74-62z"/>
   ${[[0, 1], [1, 0.8], [2, 0.6], [3, 0.4], [4, 0.22]].map(([i, size]) => html`<path transform="translate(${270 + i * 5} ${92 - i * 3}) scale(${size})" d="M-92 2c-6-40 40-74 96-70s88 40 82 82-60 60-104 50S-86 42-92 2z"/>`)}
   <path class="pin" d="M290 82V26"/><path class="cloth" d="M291 26l30 9-30 10z"/></svg>`;
