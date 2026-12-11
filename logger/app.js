@@ -1,0 +1,533 @@
+// The phone logger: what's on the screen, and what each tap does. It shows and collects; every strokes gained number
+// comes from engine/ (SPEC.md R4).
+
+import { findWarnings, scoreRound } from '../engine/index.js';
+import { exportName, makeExport, onlyRound, readExport } from './backup.js';
+import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
+import { copyApp, isInstalled, isPhone, protectStorage, takeOver, useUpdate } from './offline.js';
+import * as log from './round.js';
+import { screen } from './screens.js';
+import { DEFAULT_SETTINGS, latest, openStore } from './store.js';
+import { draw } from './ui.js';
+import { GROUNDS, ROUND_TYPES, WINDS } from './words.js';
+
+const app = document.getElementById('app');
+const store = openStore();
+
+const state = {
+  screen: 'home',
+  sheet: null,       // { name, ... } when one is up
+  toast: '',
+  settings: DEFAULT_SETTINGS,
+  rounds: [],        // newest version of each, latest played first
+  courses: [],       // newest version of each
+  drafts: [],        // rounds not saved yet, and unfinished edits
+  draft: null,       // the one on the screen
+  edit: null,        // { what: 'shot', 'insert' or 'finish', number, index, entry, tags }: the shot being changed
+  club: '',          // picked on the tee, before the shot is played
+  newHole: null,     // { par, yards, straight }, for a hole the course doesn't have yet
+  setup: null,       // the round setup screen
+  asked: [],         // tags the review screen is asking for
+  openRound: null,
+  openCourse: null,
+  trouble: null,     // what to say while saving isn't working
+  offline: null,     // { ready, update }: see copyApp
+  replaced: false,   // the app has been opened somewhere else, so this copy has stopped
+  inBrowser: isPhone() && !isInstalled(),
+};
+
+// ---------------------------------------------------------------- showing
+
+// A second tap meant for the old screen must not press something on the new one.
+const SETTLE = 300;
+let shownKey = '';
+let shownAt = 0;
+
+function show() {
+  state.lastExport = state.settings.lastExport && log.localDate(new Date(state.settings.lastExport));
+  state.toExport = state.rounds.filter((r) => !(state.settings.lastExport >= r.savedAt)).length;
+  draw(app, screen(state));
+  if (!state.replaced && state.screen !== 'cantOpen') noteWhatsOpen();
+  const key = [...app.querySelectorAll('[data-key]')].map((el) => el.dataset.key).join();
+  if (key !== shownKey) shownAt = performance.now();
+  shownKey = key;
+}
+
+let toastTimer;
+function say(message) {
+  state.toast = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    state.toast = '';
+    show();
+  }, 4000);
+}
+
+const go = (name, more = {}) => Object.assign(state, { screen: name, sheet: null, edit: null }, more);
+const sheet = (name, more = {}) => { state.sheet = { name, ...more }; };
+
+// ---------------------------------------------------------------- keeping
+
+/** Change the round on the screen, and save it. */
+function keep(changed) {
+  if (state.replaced) return undefined;
+  // rev counts the saves, to tell which of two copies is newer.
+  const draft = { ...changed, rev: (changed.rev ?? 0) + 1, savedAt: new Date().toISOString() };
+  state.draft = draft;
+  state.drafts = [draft, ...state.drafts.filter((d) => d.id !== draft.id)];
+  return saveDraft(draft);
+}
+
+// Rounds whose latest change hasn't been written down yet, because saving isn't working.
+const unsaved = new Map();
+let retry;
+
+async function saveDraft(draft) {
+  clearTimeout(retry);
+  try {
+    await store.saveDraft(draft);
+    if (!(unsaved.get(draft.id)?.rev > draft.rev)) unsaved.delete(draft.id);
+    if (!unsaved.size) state.trouble = null;
+  } catch (error) {
+    if (!state.drafts.some((d) => d.id === draft.id)) return; // it's been saved as a round since
+    unsaved.set(draft.id, draft);
+    state.trouble = error.copied
+      ? "Your phone's storage isn't working properly. This round is in a backup copy for now, and the app keeps trying. Don't close it."
+      : "Not saving. Your phone won't store anything, so closing the app would lose this round. The app keeps trying.";
+  }
+  if (unsaved.size) retry = setTimeout(saveAgain, 3000);
+}
+
+async function saveAgain() {
+  if (state.replaced) return;
+  for (const draft of [...unsaved.values()]) await saveDraft(draft);
+  show();
+}
+
+// Which round is on the screen. Phones close an app whenever they like, and it should come back where it was.
+let onScreen = null;
+
+function noteWhatsOpen() {
+  const id = state.draft && state.screen !== 'home' ? state.draft.id : null;
+  if (id === onScreen) return;
+  onScreen = id;
+  store.saveOnScreen(id).catch(() => {}); // it'll open on the home screen instead
+}
+
+const byDate = (a, b) => (a.date === b.date ? (a.savedAt < b.savedAt ? 1 : -1) : a.date < b.date ? 1 : -1);
+
+async function keepRound(round, { finishesDraft }) {
+  await (finishesDraft ? store.saveRound(round) : store.addRound(round));
+  state.rounds = latest([...state.rounds, round]).sort(byDate);
+  if (!finishesDraft) return;
+  state.drafts = state.drafts.filter((d) => d.id !== round.id);
+  unsaved.delete(round.id);
+  if (!unsaved.size) state.trouble = null;
+}
+
+/** Save one hole's usual par, yardage or shape to a course, as a new version. */
+async function keepCourseHole(course, number, details) {
+  const changed = withHole(course, number, details);
+  if (sameHoles(course, changed)) return course;
+  const saved = { ...changed, version: course.version + 1, savedAt: new Date().toISOString() };
+  await store.saveCourse(saved);
+  state.courses = latest([...state.courses, saved]);
+  return saved;
+}
+
+const courseOf = ({ course, tees }) => state.courses.find((c) => c.id === courseId(course, tees)) ?? null;
+const savedVersion = (id) => state.rounds.find((round) => round.id === id);
+
+// ---------------------------------------------------------------- going to a hole
+
+function toHole(number) {
+  keep(log.goTo(state.draft, number, courseOf(state.draft)));
+  go('hole', { club: '', newHole: { par: null, yards: '', straight: null } });
+}
+
+const BLANK_TAGS = {};
+const tagsOf = ({ club, miss, puttMiss, penalty }) => Object.fromEntries(Object.entries({ club, miss, puttMiss, penalty }).filter(([, value]) => value));
+
+function edit(what, index, entry, tags = BLANK_TAGS) {
+  state.edit = { what, number: state.draft.at, index, entry, tags };
+  state.sheet = null;
+}
+
+/** What the lie buttons and number pad are typing into. */
+function typeSpot(changes) {
+  if (state.edit) state.edit.entry = log.type({ entry: state.edit.entry }, changes).entry;
+  else keep(log.type(state.draft, changes));
+}
+const typing = () => state.edit?.entry ?? state.draft.entry;
+
+function toggleTag(key, value) {
+  if (!state.edit) return keep(log.tagLast(state.draft, key, value));
+  const { [key]: had, ...tags } = state.edit.tags;
+  state.edit.tags = had === value ? tags : { ...tags, [key]: value };
+}
+
+// ---------------------------------------------------------------- what each tap does
+
+const VALUES = { true: true, false: false };
+/** "18" to 18, "true" to true, anything else as it is. */
+const valueOf = (text) => VALUES[text] ?? (/^\d+$/.test(text) ? Number(text) : text);
+
+const taps = {
+  home: () => go('home', { draft: null }),
+  rounds: () => go('rounds'),
+  courses: () => go('courses'),
+  settings: () => go('settings'),
+  closeSheet: () => { state.sheet = null; },
+
+  // ---- starting a round
+  newRound() {
+    const last = state.rounds[0] && courseOf(state.rounds[0]);
+    const course = last ?? state.courses[0];
+    go('setup', { setup: {
+      course: course?.course ?? '', tees: course?.tees ?? '', typing: !course, date: log.localDate(),
+      roundType: '', wind: '', ground: '', holesPlanned: 18, startingHole: 1, matchPlay: false,
+    } });
+  },
+  pickCourse({ id }) {
+    const { course, tees } = state.courses.find((c) => c.id === id);
+    Object.assign(state.setup, { course, tees, typing: false });
+  },
+  typeCourse: () => Object.assign(state.setup, { course: '', tees: '', typing: true }),
+  setupSet({ name, value }) {
+    state.setup[name] = valueOf(value);
+    state.sheet = null;
+  },
+  pickStart: () => sheet('startingHole'),
+  startRound() {
+    const { typing: _, ...details } = state.setup;
+    const known = courseOf(details);
+    const draft = log.newRound({ ...details, course: known?.course ?? details.course.trim(), tees: known?.tees ?? details.tees.trim() }, { feetPerPace: state.settings.feetPerPace });
+    state.draft = draft;
+    protectStorage();
+    toHole(draft.at);
+  },
+  resume({ id }) {
+    state.draft = state.drafts.find((d) => d.id === id);
+    if (state.draft.baseVersion) return taps.review();
+    toHole(state.draft.at);
+  },
+  editDetails() {
+    const { course, tees, date, roundType, wind, ground, holesPlanned, startingHole, matchPlay } = state.draft;
+    go('setup', { setup: { course, tees, date, roundType, wind, ground, holesPlanned, startingHole, matchPlay, editing: true, typing: !courseOf(state.draft) } });
+  },
+  saveSetup() {
+    const { typing: _, editing, ...details } = state.setup;
+    keep(log.setDetails(state.draft, { ...details, course: details.course.trim(), tees: details.tees.trim() }));
+    taps.review();
+  },
+  leaveSetup: () => taps.review(),
+
+  // ---- a hole that isn't saved yet
+  newHoleSet({ name, value }) { state.newHole[name] = valueOf(value); },
+  async saveHole() {
+    const { par, yards, straight } = state.newHole;
+    const details = { par, yards: Number(yards), straight: par === 3 ? null : straight };
+    keep(log.setHole(state.draft, state.draft.at, details));
+    const course = courseOf(state.draft) ?? blankCourse(state.draft.course, state.draft.tees);
+    await keepCourseHole(course, state.draft.at, details);
+  },
+  async setStraight({ value }) {
+    const straight = valueOf(value);
+    keep(log.setHole(state.draft, state.draft.at, { straight }));
+    const course = courseOf(state.draft);
+    if (course) await keepCourseHole(course, state.draft.at, { straight });
+  },
+  changeHole() {
+    const hole = log.currentHole(state.draft);
+    sheet('changeHole', { number: hole.number, par: hole.par, yards: String(hole.yards ?? ''), straight: hole.straight });
+  },
+  sheetSet({ name, value }) { state.sheet[name] = valueOf(value); },
+  async saveHoleChange() {
+    const { number, par, yards, straight, course } = state.sheet;
+    state.sheet = null;
+    if (!course) return keep(log.setHole(state.draft, number, { par, yards: Number(yards) }));
+    state.openCourse = await keepCourseHole(state.openCourse, number, { par, yards: Number(yards), straight: par === 3 ? null : straight });
+  },
+
+  // ---- playing it
+  club({ value }) { state.club = state.club === value ? '' : value; },
+  teeOff() {
+    keep(log.teeOff(state.draft, state.club));
+    state.club = '';
+  },
+  lie({ lie }) {
+    const entry = typing();
+    const thick = lie === 'rough' && entry.lie === 'rough' ? !entry.thick : false;
+    typeSpot({ lie, thick });
+  },
+  key({ keyPressed }) {
+    if (state.sheet) state.sheet.yards = log.pressKey(state.sheet.yards, keyPressed, 'tee');
+    else if (!state.edit && log.phaseOf(log.currentHole(state.draft)) === 'setup') state.newHole.yards = log.pressKey(state.newHole.yards, keyPressed, 'tee');
+    else typeSpot({ typed: log.pressKey(typing().typed, keyPressed, typing().lie) });
+  },
+  miss: ({ value }) => toggleTag('miss', value),
+  puttMiss: ({ value }) => toggleTag('puttMiss', value),
+  clubs: () => sheet('clubs'),
+  pickClub({ value }) {
+    state.sheet = null;
+    if (!value) return;
+    if (state.edit) state.edit.tags = { ...state.edit.tags, club: value };
+    else if (log.phaseOf(log.currentHole(state.draft)) === 'tee') state.club = value;
+    else if (log.currentHole(state.draft).shots.at(-1).club !== value) keep(log.tagLast(state.draft, 'club', value));
+  },
+  next: () => keep(log.next(state.draft)),
+  holed: () => keep(log.holed(state.draft)),
+  penalties: () => sheet('penalties'),
+  otherPenalty: () => sheet('otherPenalty'),
+  penalty({ type, strokes, again, upcoming }) {
+    const options = { upcoming: upcoming === 'true' };
+    if (strokes) options.strokes = Number(strokes);
+    if (again) options.again = true;
+    keep(log.penalty(state.draft, type, options));
+    state.sheet = null;
+    // A re-tee has a club of its own.
+    const hole = log.currentHole(state.draft);
+    if (hole.shots.length > 1 && hole.shots.at(-1).lie === 'tee' && hole.par >= 4) sheet('clubs');
+  },
+  conceding: () => sheet('conceding'),
+  concede({ notplayed }) {
+    keep(log.concede(state.draft, { notPlayed: notplayed === 'true' }));
+    state.sheet = null;
+  },
+  asksScore: () => sheet('asksScore'),
+  markUnknown({ score }) {
+    keep(log.markUnknown(state.draft, Number(score)));
+    state.sheet = null;
+  },
+  undo() {
+    const step = state.draft.undo.at(-1);
+    keep(log.undo(state.draft));
+    go('hole');
+    say(`Undid the ${step.what}${step.number !== state.draft.at ? ` on hole ${step.number}` : ''}.`);
+  },
+
+  // ---- a finished hole, and changing one
+  menu: () => sheet('menu'),
+  card: () => sheet('card'),
+  goToHole: ({ hole }) => toHole(Number(hole)),
+  nextHole: () => toHole(log.nextHoleNumber(state.draft)),
+  reopen: () => keep(log.reopen(state.draft, state.draft.at)),
+  editShot({ index }) {
+    const shot = log.currentHole(state.draft).shots[index];
+    edit('shot', Number(index), log.entryFrom(shot), tagsOf(shot));
+  },
+  editFinish: () => edit('finish', null, log.entryFrom(log.currentHole(state.draft).finish)),
+  insertBefore: () => edit('insert', state.edit.index, log.BLANK_ENTRY),
+  insertAfter: () => edit('insert', state.edit.index + 1, log.BLANK_ENTRY),
+  editPenalty: () => sheet('editPenalty'),
+  setPenalty({ value }) {
+    const { penalty: _, ...tags } = state.edit.tags;
+    const [type, strokes] = value.split('-');
+    state.edit.tags = value === 'none' ? tags : { ...tags, penalty: { type, strokes: Number(strokes) } };
+    state.sheet = null;
+  },
+  saveEdit() {
+    const { what, number, index, entry, tags } = state.edit;
+    const spot = log.spotFrom(entry, state.draft);
+    if (what === 'finish') keep(log.editFinish(state.draft, number, spot));
+    else keep({ shot: log.editShot, insert: log.insertShot }[what](state.draft, number, index, { ...spot, ...tags }));
+    state.edit = null;
+  },
+  removeShot() {
+    const { number, index } = state.edit;
+    keep(log.removeShot(state.draft, number, index));
+    state.edit = null;
+    say('Taken out. Undo puts it back.');
+  },
+  cancelEdit: () => { state.edit = null; },
+
+  // ---- finishing a round
+  review() {
+    const asked = [['roundType', ROUND_TYPES], ['wind', WINDS], ['ground', GROUNDS]].filter(([key, names]) => !names[state.draft[key]]).map(([key]) => key);
+    go('review', { asked });
+  },
+  tagRound({ name, value }) { keep(log.setDetails(state.draft, { [name]: value })); },
+  leaveReview() {
+    if (!state.draft.baseVersion) return toHole(state.draft.at);
+    taps.home();
+  },
+  async saveRound() {
+    const before = savedVersion(state.draft.id);
+    const logged = log.toRound(state.draft);
+    const round = { ...before, ...logged, warnings: findWarnings(logged), version: (before?.version ?? 0) + 1, savedAt: new Date().toISOString() };
+    scoreRound(round); // C6: throws instead of saving if strokes gained doesn't add up
+    await keepRound(round, { finishesDraft: true });
+    go('round', { draft: null, openRound: round });
+    say('Saved.');
+  },
+  askDiscard: () => sheet('askDiscard'),
+  async discard() {
+    await keep({ ...state.draft, discarded: new Date().toISOString() });
+    taps.home();
+  },
+  restoreDraft({ id }) {
+    const { discarded, ...draft } = state.drafts.find((d) => d.id === id);
+    keep(draft);
+    taps.home();
+  },
+
+  // ---- saved rounds
+  openRound: ({ id }) => go('round', { openRound: savedVersion(id) }),
+  editRound() {
+    const { id } = state.openRound;
+    const unfinished = state.drafts.find((d) => d.id === id && !d.discarded);
+    keep(unfinished ?? log.fromRound(state.openRound));
+    taps.review();
+  },
+  askRemove: () => sheet('askRemove'),
+  removeRound: () => setArchived(true),
+  restoreRound: () => setArchived(false),
+
+  // ---- courses and settings
+  openCourse: ({ id }) => go('course', { openCourse: state.courses.find((c) => c.id === id) }),
+  courseHole({ hole }) {
+    const number = Number(hole);
+    const known = state.openCourse.holes.find((h) => h.number === number);
+    sheet('changeHole', { number, par: known?.par ?? null, yards: String(known?.yards ?? ''), straight: known?.straight ?? null, course: true });
+  },
+  setSetting: ({ name, value }) => changeSettings({ [name]: valueOf(value) }),
+
+  // ---- the app itself
+  useUpdate: () => useUpdate(),
+  startAgain: () => location.reload(),
+
+  // ---- exporting
+  exportAll: async () => exportFile(await store.load(), exportName()),
+  exportRound: async () => exportFile(onlyRound(await store.load(), state.openRound.id), `${state.openRound.id}.json`, { all: false }),
+};
+
+async function setArchived(archived) {
+  const round = { ...state.openRound, archived, version: state.openRound.version + 1, savedAt: new Date().toISOString() };
+  await keepRound(round, { finishesDraft: false });
+  go('round', { openRound: round });
+  // An unfinished edit now follows the version just saved.
+  const edit = state.drafts.find((d) => d.id === round.id);
+  if (edit) {
+    await keep({ ...edit, baseVersion: round.version });
+    state.draft = null;
+  }
+  say(archived ? 'Removed from your stats.' : 'Back in your stats.');
+}
+
+function changeSettings(changes) {
+  state.settings = { ...state.settings, ...changes };
+  return store.saveSettings(state.settings);
+}
+
+// ---------------------------------------------------------------- export and import
+
+async function exportFile(kept, name, { all = true } = {}) {
+  const file = new File([makeExport(kept)], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      if (error.name === 'AbortError') return; // closed without sending it
+      throw error;
+    }
+  } else {
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+  if (all) await changeSettings({ lastExport: new Date().toISOString() });
+}
+
+async function importFile(file) {
+  const found = readExport(await file.text(), await store.load());
+  await store.bringIn(found);
+  await load();
+  const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? '' : 's'}`;
+  const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.length, 'unfinished round')].filter(Boolean);
+  say(`${added.length ? `Brought in ${added.join(', ')}.` : 'Nothing new in that file.'}${found.clashes ? ` ${found.clashes} differed from what's here, so ${found.clashes === 1 ? 'it was' : 'they were'} left alone.` : ''}`);
+}
+
+// ---------------------------------------------------------------- boxes that are typed in
+
+const boxes = {
+  course: (value) => { state.setup.course = value; },
+  tees: (value) => { state.setup.tees = value; },
+  date: (value) => { state.setup.date = value; },
+  note: (value) => keep(log.setDetails(state.draft, { note: value })),
+  feetPerPace(value) {
+    const feet = Number(value);
+    if (feet >= 1 && feet <= 6) changeSettings({ feetPerPace: feet });
+  },
+};
+
+// ---------------------------------------------------------------- listening
+
+let unfinished = 0;
+
+/** Do something, show what came of it, and never fail silently. */
+async function attempt(action) {
+  unfinished += 1;
+  app.setAttribute('aria-busy', 'true');
+  try {
+    const result = action();
+    show();
+    if (result instanceof Promise) {
+      await result;
+      show();
+    }
+  } catch (error) {
+    say(error.message);
+    show();
+  } finally {
+    unfinished -= 1;
+    if (!unfinished) app.removeAttribute('aria-busy');
+  }
+}
+
+app.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-do]');
+  if (!target || target.disabled || performance.now() - shownAt < SETTLE) return;
+  state.toast = '';
+  attempt(() => taps[target.dataset.do](target.dataset));
+});
+
+app.addEventListener('input', (event) => {
+  const box = event.target.dataset.in;
+  if (boxes[box]) attempt(() => boxes[box](event.target.value));
+});
+
+app.addEventListener('change', (event) => {
+  if (event.target.dataset.in !== 'import' || !event.target.files.length) return;
+  const [file] = event.target.files;
+  attempt(() => importFile(file));
+});
+
+async function load() {
+  const kept = await store.load();
+  onScreen = kept.onScreen;
+  Object.assign(state, { settings: kept.settings, drafts: kept.drafts, rounds: latest(kept.rounds).sort(byDate), courses: latest(kept.courses) });
+}
+
+/** Get everything that's been kept, and carry on from where the app was closed. */
+async function start() {
+  try {
+    await takeOver(() => {
+      state.replaced = true;
+      go('elsewhere');
+      show();
+    });
+    await load();
+  } catch (error) {
+    go('cantOpen', { why: error.message });
+    return show();
+  }
+  const id = onScreen;
+  if (state.drafts.some((draft) => draft.id === id && !draft.discarded)) taps.resume({ id });
+  show();
+  copyApp((offline) => {
+    state.offline = offline;
+    show();
+  });
+}
+
+start();

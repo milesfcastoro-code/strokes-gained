@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strokes gained</title>
+<meta name="author" content="Miles C and Claude">
+<meta name="theme-color" content="#f3f5f0">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strokes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>This app needs JavaScript switched on.</noscript>
+<script>
+  // If the app can't start at all, say so instead of showing an empty page.
+  addEventListener('error', (event) => {
+    if (!document.getElementById('app').childElementCount) {
+      document.getElementById('app').textContent = "The app couldn't start: " + (event.message || 'a file is missing') + '. Anything already saved is safe.';
+    }
+  }, true);
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
