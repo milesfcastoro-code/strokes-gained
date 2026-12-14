@@ -11,6 +11,8 @@
 // Most numbers come as a group: the shots behind a number, so that the page can list them.
 //
 //   group = { shots, count, rounds, total, average, thin }     average and total are strokes gained
+//
+// The groups on the Stats tabs also carry perRound: strokes gained a full round (R29), or null with no full round.
 
 import { DEFAULT_LEVEL, inYards, makeChance } from './expected.js';
 import { CATEGORIES, isEligible, LEAK_BUCKETS, MISSES, penaltyStrokes, scoreRound } from './scoring.js';
@@ -90,6 +92,20 @@ export function group(shots) {
     thin: shots.length < ENOUGH_SHOTS,
   };
 }
+
+/**
+ * Strokes gained a round (R29): the shots that were in full rounds, over how many full rounds there are, so that a
+ * bucket's figure is its share of the per-round total, as in the leak table. Shots in other rounds still count per shot.
+ * null when there's no full round.
+ */
+export function perFullRound(book, shots) {
+  if (!book.eligible.length) return null;
+  const full = new Set(book.eligible.map((e) => e.id));
+  return sum(shots.filter((s) => full.has(s.roundId)), (s) => s.strokesGained) / book.eligible.length;
+}
+
+/** A group, with its strokes gained a full round as well. */
+const counted = (book, shots) => ({ ...group(shots), perRound: perFullRound(book, shots) });
 
 const inCategory = (book, category) => book.shots.filter((s) => s.category === category);
 
@@ -184,10 +200,10 @@ export function putting(book) {
   const missedLags = lags.filter((s) => !s.holed);
   const tagged = missedLags.filter((s) => s.puttMiss);
   return {
-    all: group(putts),
+    all: counted(book, putts),
     bands: PUTT_BANDS.map(([start, label]) => {
       const some = putts.filter((s) => bandOf(s.distance, PUTT_BANDS) === start);
-      return { label, ...group(some), ...share(some.filter((s) => s.holed).length, some.length), tour: mean(some, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)) };
+      return { label, ...counted(book, some), ...share(some.filter((s) => s.holed).length, some.length), tour: mean(some, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)) };
     }),
     inside6: { ...share(short.filter((s) => s.holed).length, short.length), tour: mean(short, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)), shots: short },
     threePutts: {
@@ -237,9 +253,9 @@ export function approach(book) {
   const shots = inCategory(book, 'approach');
   const inBand = (start) => shots.filter((s) => bandOf(s.distance, APPROACH_BANDS) === start);
   return {
-    all: group(shots),
+    all: counted(book, shots),
     misses: missesOf(shots),
-    bands: APPROACH_BANDS.map(([start, label]) => ({ label, ...group(inBand(start)), averageLeftFeet: mean(inBand(start), (s) => s.leftYards * 3), misses: missesOf(inBand(start)) })),
+    bands: APPROACH_BANDS.map(([start, label]) => ({ label, ...counted(book, inBand(start)), averageLeftFeet: mean(inBand(start), (s) => s.leftYards * 3), misses: missesOf(inBand(start)) })),
     grid: Object.entries(APPROACH_LIES).map(([lie, label]) => ({
       lie, label, cells: APPROACH_BANDS.map(([start, band]) => ({ band, ...group(inBand(start).filter((s) => lieRow(s) === lie)) })),
     })),
@@ -252,6 +268,11 @@ const isBigDriveMiss = (shot) => penaltyStrokes(shot) > 0 || shot.next?.lie === 
 const hitFairway = (shot) => penaltyStrokes(shot) === 0 && (shot.holed || IN_PLAY.includes(shot.next.lie));
 const firstDrives = (shots) => shots.filter((s) => s.number === 1);
 
+/**
+ * missedFairways (Miles, 13 December 2026): the same drives as fairways, the ones that missed. Their strokes gained a
+ * full round, and a drive (every round), with the ones that hit beside them. A drive that cost a penalty or found
+ * trouble missed, and its strokes gained already carries the penalty.
+ */
 export function offTheTee(book) {
   const shots = inCategory(book, 'offTheTee');
   const straight = new Set(book.entries.flatMap((e) => e.round.holes.filter((h) => h.straight === true).map((h) => `${e.id} ${h.number}`)));
@@ -259,15 +280,17 @@ export function offTheTee(book) {
     const drives = firstDrives(some);
     return { ...share(drives.filter(hitFairway).length, drives.length), shots: drives };
   };
+  const drives = firstDrives(shots);
   return {
-    all: group(shots),
+    all: counted(book, shots),
     misses: missesOf(shots),
     fairways: fairways(shots),
+    missedFairways: { ...counted(book, drives.filter((s) => !hitFairway(s))), hit: group(drives.filter(hitFairway)) },
     bigMisses: { ...share(shots.filter(isBigDriveMiss).length, shots.length), shots: shots.filter(isBigDriveMiss) },
     clubs: Object.entries(CLUBS).map(([club, label]) => {
       const some = shots.filter((s) => clubOf(s) === club);
       const measured = some.filter((s) => straight.has(`${s.roundId} ${s.hole}`) && penaltyStrokes(s) === 0);
-      return { club, label, ...group(some), fairways: fairways(some), yards: mean(measured, (s) => s.distance - s.leftYards), measured: measured.length };
+      return { club, label, ...counted(book, some), fairways: fairways(some), yards: mean(measured, (s) => s.distance - s.leftYards), measured: measured.length };
     }),
   };
 }
@@ -283,9 +306,9 @@ export function aroundTheGreen(book) {
     return { lie: lieOf(rest[0]), saved: rest.length + sum(rest, penaltyStrokes) <= 2, shot: rest[0] };
   }).filter(Boolean);
   const upAndDown = (some) => ({ ...share(some.filter((s) => s.saved).length, some.length), shots: some.map((s) => s.shot) });
-  const rowOf = (label, some, savesHere) => ({ label, ...group(some), averageLeftFeet: mean(some, (s) => s.leftYards * 3), upAndDown: upAndDown(savesHere) });
+  const rowOf = (label, some, savesHere) => ({ label, ...counted(book, some), averageLeftFeet: mean(some, (s) => s.leftYards * 3), upAndDown: upAndDown(savesHere) });
   return {
-    all: group(shots),
+    all: counted(book, shots),
     averageLeftFeet: mean(shots, (s) => s.leftYards * 3),
     upAndDown: upAndDown(saves),
     lies: Object.entries(AROUND_LIES).map(([lie, label]) => ({ lie, ...rowOf(label, shots.filter((s) => lieOf(s) === lie), saves.filter((s) => s.lie === lie)) })),

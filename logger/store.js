@@ -7,7 +7,7 @@
 //
 // Saved rounds and courses are only ever added to. Nothing here can change or remove one.
 
-export const DEFAULT_SETTINGS = { feetPerPace: 3, clubEveryShot: false, sgDuringRound: true, level: 'tour', lastExport: null, state: '', officialIndex: '' };
+export const DEFAULT_SETTINGS = { feetPerPace: 3, clubEveryShot: false, sgDuringRound: true, level: 'tour', dark: false, lastExport: null, state: '', officialIndex: '' };
 
 /** Newest version of each thing, from a list of all versions. */
 export function latest(versions) {
@@ -21,6 +21,9 @@ const DATABASE = 'strokes-gained';
 const DATABASE_VERSION = 1;
 const KEYS = { drafts: 'id', rounds: ['id', 'version'], courses: ['id', 'version'] };
 const EVERYTHING = [...Object.keys(KEYS), 'settings'];
+// Two more things in the settings store, each under its own name. Adding them changes nothing about how rounds are kept.
+const GOOGLE = 'google sheet';
+const GOOGLE_SENT = 'google sheet sent';
 
 // How long the database gets to answer before it's treated as broken.
 const PATIENCE = 8000;
@@ -102,6 +105,11 @@ export function openStore({ patience = PATIENCE } = {}) {
         settings.onsuccess = () => Object.assign(found.settings, settings.result);
         const onScreen = store('settings').get('on screen');
         onScreen.onsuccess = () => { found.onScreen = onScreen.result ?? null; };
+        // The Google Sheet: kept beside the settings, not in them, so an export file never carries the address or code.
+        const google = store('settings').get(GOOGLE);
+        google.onsuccess = () => { found.google = google.result ?? null; };
+        const sent = store('settings').get(GOOGLE_SENT);
+        sent.onsuccess = () => { found.googleSent = sent.result ?? { keys: [], at: null }; };
         done(found);
       });
       kept.drafts = newestDrafts(kept, secondCopies.all());
@@ -109,6 +117,12 @@ export function openStore({ patience = PATIENCE } = {}) {
     },
 
     saveSettings: (settings) => work(['settings'], 'readwrite', (store) => store('settings').put(settings, 'settings')),
+
+    /** The Google Sheet's address and code, or null when it isn't connected (google-sheet.js). */
+    saveGoogle: (connection) => work(['settings'], 'readwrite', (store) => store('settings').put(connection, GOOGLE)),
+
+    /** Which saved versions the Google Sheet has said it has: { keys: ['round-... v2', ...], at }. */
+    saveGoogleSent: (sent) => work(['settings'], 'readwrite', (store) => store('settings').put(sent, GOOGLE_SENT)),
 
     /** The unfinished round on the screen, or null. */
     saveOnScreen: (id) => work(['settings'], 'readwrite', (store) => store('settings').put(id, 'on screen')),

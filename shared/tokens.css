@@ -1,6 +1,7 @@
 /* The one set of colours, type and timings for the phone, the desktop and the paper page (DESIGN.md section 4).
-   Change a colour here and it changes everywhere. The desktop also has a dark mode, the block at the end; only the
-   desktop ever switches it on, so the phone and the paper page are always light. tests/contrast.test.js checks every word colour against the surfaces
+   Change a colour here and it changes everywhere. The desktop and the phone also have a dark mode, the blocks at the
+   end: the desktop's follows the Mac until Miles picks; the phone's is off until he turns it on in Settings. The paper
+   page is always light. tests/contrast.test.js checks every word colour against the surfaces
    it's used on; run the dataviz skill's palette checker on any palette that changes, and note the result in PROGRESS.md. */
 
 :root {
@@ -33,6 +34,13 @@
   --band-line: rgb(255 255 255 / .2);
   --band-edge: transparent;
   --tab-strip: rgb(0 0 0 / .16);  /* the desktop's row of tabs, a shade darker than the band */
+  /* Words on a filled button or strip: main buttons (--go), dark badges and messages (--ink), warnings (--lost-ink),
+     and a picked lie. White here; dark in dark mode, where those fills are light. */
+  --on-go: #ffffff;
+  --on-go-2: #cfe3d8;  /* the smaller line on a filled main button: Resume round */
+  --on-ink: #ffffff;
+  --on-lost: #ffffff;
+  --on-lie: #ffffff;
   --mark-tile: #ffffff;           /* the little flag beside "Strokes gained" */
   --mark-flag: #0b3628;
 
@@ -118,6 +126,11 @@
   --band-line: rgb(255 255 255 / .07);
   --band-edge: rgb(255 255 255 / .06);
   --tab-strip: rgb(0 0 0 / .3);
+  /* Main buttons, badges and warnings are light in dark mode, so their words take the page's colour. */
+  --on-go: #08090a;
+  --on-go-2: #173a26;
+  --on-ink: #08090a;
+  --on-lost: #08090a;
   --mark-tile: #63d395;
   --mark-flag: #08090a;
 
@@ -143,4 +156,29 @@
   --warn-ink: #f1c460;
   --bad: #261210;
   --bad-line: #55221d;
+}
+
+/* The phone in dark mode (Miles, 13 December 2026): the desktop's dark, above, with what only the phone has. Words on
+   the round screens reach 7:1 here too, so the smaller grey is a little lighter than the desktop's. Lies: the picked
+   button lights up in the lie's colour with dark words; the others are dark, tinted the same way. */
+:root[data-mode="dark"][data-app="phone"] {
+  --ink-2: #a9b2ad;
+  --gained-ink-sun: #6fd69c;
+
+  --lie-tee: #85aaea;
+  --lie-fairway: #7cc46a;
+  --lie-rough: #6cb585;
+  --lie-sand: #e0b85a;
+  --lie-recovery: #cc9f7f;
+  --lie-fringe: #b5cf5e;
+  --lie-green: #4fc8a0;
+  --tint-tee: #16243a;
+  --tint-fairway: #17291a;
+  --tint-rough: #132419;
+  --tint-sand: #2c2412;
+  --tint-recovery: #2a1f18;
+  --tint-fringe: #222a12;
+  --tint-green: #10291f;
+  --on-lie: #08090a;
+  --flag: #ef5a4c;
 }

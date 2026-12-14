@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="phone">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,6 +12,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+  // Dark mode is a setting (Settings, off unless it's turned on). The app keeps a note of it here so the first thing drawn
+  // is already the right colour; the setting itself, read a moment later, has the last word.
+  try { if (localStorage.getItem('strokes-gained-look') === 'dark') document.documentElement.dataset.mode = 'dark'; } catch {}
+</script>
 <link rel="stylesheet" href="../shared/tokens.css">
 <link rel="stylesheet" href="../shared/charts.css">
 <link rel="stylesheet" href="style.css">

@@ -12,10 +12,11 @@ import { roundCard, storyLine } from '../shared/draw.js';
 import * as icons from './icons.js';
 import { arrow } from './icons.js';
 import {
-  canHaveMiss, checksFor, currentHole, entryIsFullSwing, entrySpot, holesLeftOut, isFullSwing, isStarted, nextHoleNumber, phaseOf,
+  canHaveMiss, checksFor, currentHole, entryIsFullSwing, entrySpot, holesLeftOut, isFullSwing, isStarted, localDate, nextHoleNumber, phaseOf,
   progress, runningScore, scoreIfHoled, scoreOf, showsSoFar, spotFrom, strokeJustPlayed, strokesSoFar, toRound,
 } from './round.js';
 import { courseId } from './courses.js';
+import { waitingOf } from './google-sheet.js';
 import { html } from './ui.js';
 import {
   ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate,
@@ -95,7 +96,7 @@ function categoryBars(rows, note) {
   })}<p class="hint">${note}</p></section>`;
 }
 
-function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, offline }) {
+function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, offline, google, versions }) {
   const open = drafts.filter((draft) => !draft.discarded);
   const recent = rounds.filter((round) => !round.archived).slice(0, 3);
   const level = levelIn(s);
@@ -117,7 +118,7 @@ function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBr
       ${navRow('rounds', 'Rounds', rounds.length ? plural(rounds.length, 'round') : 'None yet')}
       ${navRow('courses', 'Courses', 'Yardages and ratings')}
       ${navRow('handicap', 'Handicap', handicapLine(rounds, courses, s))}
-      ${navRow('settings', 'Settings', 'Your pace, clubs')}
+      ${navRow('settings', 'Settings', sheetNeedsALook(google, versions) ? "The Google Sheet isn't taking rounds" : 'Your pace, clubs, Google Sheet', sheetNeedsALook(google, versions))}
       ${navRow('exportAll', 'Export', toExport ? `${plural(toExport, 'round')} not exported yet` : lastExport ? `Last done ${prettyDate(lastExport.slice(0, 10))}` : 'Send yourself a copy', toExport > 0)}
     </nav>` };
 }
@@ -605,7 +606,39 @@ function course({ openCourse }) {
       <small>${[h.par && `Par ${h.par}`, h.straight === true && 'straight', h.straight === false && 'dogleg'].filter(Boolean).join(', ')}</small>${icons.GO}</button>`)}</div>` };
 }
 
-function settings({ settings: s, offline, paceProblem }) {
+// ---------------------------------------------------------------- the Google Sheet backup (google-sheet.js)
+
+/** Google said no, rather than there being no signal, and something is waiting. */
+const sheetNeedsALook = (g, versions) => Boolean(g.connection && g.problem && g.problem.kind !== 'signal' && waitingOf(versions, g.sent).length);
+
+function lastSent(at) {
+  const when = new Date(at);
+  return `${prettyDate(localDate(when))} at ${when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function sheetSection({ google: g, versions }) {
+  if (!g.connection) {
+    return html`<section>${heading('Google Sheet backup', 'Not connected')}
+      <p class="hint">Once it's connected, every round you save is added to your own Google Sheet. With no signal it waits, and goes later.</p>
+      <div class="row flat"><span class="grow"><label>Web app address<input data-in="sheetAddress" value="${g.form.address}" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="https://script.google.com/macros/s/..."></label></span></div>
+      <div class="row flat"><span class="grow"><label>Connection code<input data-in="sheetCode" value="${g.form.code}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-enter="connectSheet" placeholder="sgk_..."></label></span></div>
+      ${g.form.problem && html`<p class="alert" role="alert">${g.form.problem}</p>`}
+      ${button('connectSheet', g.checking ? 'Checking...' : 'Connect', { kind: 'big primary', disabled: g.checking })}
+      <p class="hint">Both come from setting up the Sheet. They stay on this phone, and are never put in an export file.</p></section>`;
+  }
+  const waiting = waitingOf(versions, g.sent).length;
+  const [title, detail] = g.sending ? ['Sending...', 'Adding rounds to the Sheet']
+    : waiting === 0 ? ['Up to date', `Everything saved on this phone is in the Sheet.${g.at ? ` Last sent ${lastSent(g.at)}.` : ''}`]
+      : [`${plural(waiting, 'save')} waiting to go`, !g.problem ? 'Going in a moment.'
+        : g.problem.kind === 'signal' ? 'No signal right now. They go by themselves once there is one, while the app is open.' : g.problem.message];
+  return html`<section>${heading('Google Sheet backup', g.connection.sheet ? `Connected to ${g.connection.sheet}` : 'Connected')}
+    <div class="row flat" role="status"><span class="grow"><b>${title}</b><small class="${sheetNeedsALook(g, versions) ? 'alert' : ''}">${detail}</small></span></div>
+    ${waiting > 0 && !g.sending && button('sendSheet', 'Send now', { kind: 'big' })}
+    <div class="list">${navRow('askDisconnect', 'Disconnect', "Stops sending. What's in the Sheet stays.")}</div>
+    <p class="hint">Saving a round, editing it, and removing it or bringing it back each add a row. Rows already there never change. A round saved with no signal goes the next time the app is open with one.</p></section>`;
+}
+
+function settings({ settings: s, offline, paceProblem, google, versions }) {
   return { body: html`
     ${bar('Settings')}
     <section>${heading('Your pace')}<div class="row flat"><span class="grow"><label>Feet in one pace<input data-in="feetPerPace" inputmode="decimal" value="${s.feetPerPace}" maxlength="5" enterkeyhint="done"></label></span></div>
@@ -618,8 +651,9 @@ function settings({ settings: s, offline, paceProblem }) {
     ${levelSection(s)}
     <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
       <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div></section>
+    ${sheetSection({ google, versions })}
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
-    <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>
+    <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them, or connect your Google Sheet, which then gets your saved rounds and nothing else. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>
     <p class="hint">Made by Miles C and Claude.</p>` };
 }
 
@@ -680,6 +714,9 @@ const SHEETS = {
       ${option('home', editing ? 'Leave this edit for later' : 'Leave the round for later', "It's kept, ready to resume")}
       ${option('askDiscard', editing ? 'Throw away this edit' : 'Throw away this round', editing ? 'The saved round stays as it was' : '', {}, 'danger')}</div>`;
   },
+  disconnectSheet: () => html`${sheetTitle('Disconnect the Google Sheet?')}
+    <p>The app stops sending rounds to it. What's in the Sheet stays there, and every round stays on this phone. You can connect again at any time.</p>
+    <div class="options">${option('disconnectSheet', 'Disconnect', '', {}, 'danger')}${option('closeSheet', 'Keep it connected')}</div>`,
   card: ({ draft }) => html`${sheetTitle('The card', 'Tap a hole to go to it')}${scorecard(draft, true)}${button('closeSheet', 'Close', { kind: 'big' })}`,
   asksScore: ({ draft }) => {
     const { par } = currentHole(draft);

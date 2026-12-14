@@ -14,6 +14,7 @@ On an iPhone, open that in Safari, tap Share, then Add to Home Screen.
 - Asks about likely mistakes before a round is saved, like a missing penalty or a distance with a digit left out.
 - Finds your course online and fills in every hole, the rating and the slope, then estimates your handicap.
 - Keeps your rounds on your phone. There are no accounts, ads or tracking. Finding a course sends only what you search for, never where you are.
+- Can back up every saved round to your own Google Sheet, through a small script in the Sheet. A round saved with no signal goes later, and each version of a round is added exactly once, even when the signal drops mid-send.
 
 ## How it's built
 

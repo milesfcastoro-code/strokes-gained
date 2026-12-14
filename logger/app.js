@@ -7,6 +7,7 @@ import { findWarnings, levelOf, scoreRound } from '../engine/index.js';
 import { pictureOf } from '../shared/draw.js';
 import { finish as finishMotion, glide, reveal } from '../shared/motion.js';
 import { exportName, makeExport, onlyRound, readExport } from './backup.js';
+import { keyOf, post, readConnection, SheetError, sendWaiting, waitingOf } from './google-sheet.js';
 import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
 import { copyApp, isInstalled, isPhone, protectStorage, takeOver, useUpdate } from './offline.js';
 import * as log from './round.js';
@@ -27,6 +28,7 @@ const state = {
   toast: '',
   settings: DEFAULT_SETTINGS,
   rounds: [],        // newest version of each, latest played first
+  versions: [],      // every saved version of every round, for the Google Sheet
   courses: [],       // newest version of each
   drafts: [],        // rounds not saved yet, and unfinished edits
   draft: null,       // the one on the screen
@@ -45,6 +47,9 @@ const state = {
   indexProblem: '',  // why the official index typed on Handicap can't be used
   reveal: false,     // a round has just been saved: bring its numbers in once
   inBrowser: isPhone() && !isInstalled(),
+  // The Google Sheet backup (google-sheet.js). connection: { address, code, sheet } or null. sent: the saved versions
+  // the Sheet has said it has. problem: why the last send didn't go, { kind, message }. form: what's typed to connect.
+  google: { connection: null, sent: new Set(), at: null, sending: false, checking: false, problem: null, form: { address: '', code: '', problem: '' } },
 };
 
 // ---------------------------------------------------------------- showing
@@ -156,13 +161,99 @@ function noteWhatsOpen() {
 
 const byDate = (a, b) => (a.date === b.date ? (a.savedAt < b.savedAt ? 1 : -1) : a.date < b.date ? 1 : -1);
 
+/** Save a version of a round, then start it on its way to the Google Sheet. { sending } is how that went, never waited for here. */
 async function keepRound(round, { finishesDraft }) {
   await (finishesDraft ? store.saveRound(round) : store.addRound(round));
   state.rounds = latest([...state.rounds, round]).sort(byDate);
-  if (!finishesDraft) return;
-  state.drafts = state.drafts.filter((d) => d.id !== round.id);
-  unsaved.delete(round.id);
-  if (!unsaved.size) state.trouble = null;
+  if (!state.versions.some((v) => keyOf(v) === keyOf(round))) state.versions.push(round);
+  const sending = backUp();
+  if (finishesDraft) {
+    state.drafts = state.drafts.filter((d) => d.id !== round.id);
+    unsaved.delete(round.id);
+    if (!unsaved.size) state.trouble = null;
+  }
+  return { sending };
+}
+
+// ---------------------------------------------------------------- the Google Sheet (google-sheet.js, SPEC.md R33)
+
+// One send at a time. Anything saved while one is going is sent straight after it.
+let backingUp = null;
+let backUpAgain = false;
+
+/**
+ * Send whatever saved versions the Sheet doesn't have yet. It never holds anything up and never throws; what came of
+ * it shows in Settings. asked: Send now was tapped, so it tries even after Google turned the code away.
+ * Resolves to the problem, or null once everything is in.
+ */
+function backUp({ asked = false } = {}) {
+  if (backingUp) {
+    backUpAgain = true;
+    return backingUp;
+  }
+  backingUp = (async () => {
+    await new Promise((resolve) => setTimeout(resolve)); // after the screen that saved it has moved on
+    let first = true;
+    do {
+      backUpAgain = false;
+      await sendOnce(asked && first);
+      first = false;
+    } while (backUpAgain && !state.google.problem);
+    backingUp = null;
+    if (!state.replaced) show();
+    return state.google.problem;
+  })();
+  return backingUp;
+}
+
+async function sendOnce(asked) {
+  const g = state.google;
+  if (!g.connection || state.replaced) return;
+  if (!asked && g.problem?.kind === 'code') return; // waits for the code to be put right, or Send now
+  if (!waitingOf(state.versions, g.sent).length) {
+    g.problem = null;
+    return;
+  }
+  const { connection, sent } = g;
+  g.sending = true;
+  show();
+  try {
+    const { sheet } = await sendWaiting({ connection, versions: state.versions, sent, remember: (keys) => rememberSent(keys) });
+    if (g.connection !== connection) return; // disconnected meanwhile
+    g.problem = null;
+    if (sheet && sheet !== connection.sheet) {
+      g.connection = { ...connection, sheet };
+      await store.saveGoogle(g.connection).catch(() => {});
+    }
+  } catch (error) {
+    if (g.connection === connection) g.problem = error instanceof SheetError ? { kind: error.kind, message: error.message } : { kind: 'google', message: error.message };
+  } finally {
+    g.sending = false;
+  }
+}
+
+/** Note what the Sheet now has. If the phone can't write it down, those are just sent again later: the Sheet adds nothing twice. */
+async function rememberSent(keys) {
+  if (keys !== state.google.sent) return; // from before a disconnect
+  state.google.at = new Date().toISOString();
+  await store.saveGoogleSent({ keys: [...keys], at: state.google.at }).catch(() => {});
+}
+
+/** What to say once a version just saved has had its chance to go to the Sheet. */
+function sheetWords(sentNow, problem) {
+  if (sentNow) return "It's in your Google Sheet too.";
+  if (!problem || problem.kind === 'signal') return "It goes to your Google Sheet once there's a signal.";
+  return `It isn't in your Google Sheet yet. ${problem.message}`;
+}
+
+/** Once the Sheet has had its chance, add how it went to what was said, if the round is still on the screen. */
+function afterSaving(round, sending, said) {
+  if (!state.google.connection) return;
+  sending.then((problem) => {
+    if (state.screen !== 'round' || state.openRound?.id !== round.id) return;
+    say(`${said} ${sheetWords(state.google.sent.has(keyOf(round)), problem)}`);
+    show();
+  });
 }
 
 /** Save one hole's usual par, yardage or shape to a course, as a new version. */
@@ -476,9 +567,10 @@ const taps = {
     const logged = log.toRound(state.draft);
     const round = { ...rated(before, logged), warnings: findWarnings(logged), version: (before?.version ?? 0) + 1, savedAt: new Date().toISOString() };
     scoreRound(round); // C6: throws instead of saving if strokes gained doesn't add up
-    await keepRound(round, { finishesDraft: true });
+    const { sending } = await keepRound(round, { finishesDraft: true });
     go('round', { draft: null, openRound: round, reveal: true });
     say('Saved.');
+    afterSaving(round, sending, 'Saved.');
   }),
   askDiscard: () => sheet('askDiscard'),
   async discard() {
@@ -502,6 +594,44 @@ const taps = {
   askRemove: () => sheet('askRemove'),
   removeRound: () => setArchived(true),
   restoreRound: () => setArchived(false),
+
+  // ---- the Google Sheet
+  async connectSheet() {
+    const g = state.google;
+    const { connection, problem } = readConnection(g.form.address, g.form.code);
+    g.form.problem = problem ?? '';
+    if (problem) return;
+    g.checking = true;
+    show();
+    let checked = null;
+    try {
+      checked = await post(connection, { check: true });
+    } catch (error) {
+      // With no signal it's kept, and checked by the first send. Anything else means it wouldn't work: not kept.
+      if (!(error instanceof SheetError && error.kind === 'signal')) {
+        g.form.problem = error.message;
+        return;
+      }
+    } finally {
+      g.checking = false;
+    }
+    const kept = { ...connection, sheet: checked?.sheet ?? '', connectedAt: new Date().toISOString() };
+    await store.saveGoogle(kept);
+    // Everything on the phone goes, even what an earlier connection sent: the Sheet adds nothing it already has.
+    await store.saveGoogleSent({ keys: [], at: null });
+    Object.assign(g, { connection: kept, sent: new Set(), at: null, problem: null, form: { address: '', code: '', problem: '' } });
+    say(checked ? `Connected to ${checked.sheet}.` : "Kept. There's no signal now, so the connection is checked once there is.");
+    backUp();
+  },
+  sendSheet: () => backUp({ asked: true }),
+  askDisconnect: () => sheet('disconnectSheet'),
+  async disconnectSheet() {
+    state.sheet = null;
+    await store.saveGoogle(null);
+    await store.saveGoogleSent({ keys: [], at: null });
+    Object.assign(state.google, { connection: null, sent: new Set(), at: null, problem: null });
+    say("Disconnected. What's in the Sheet stays there.");
+  },
 
   // ---- courses and settings
   openCourse: ({ id }) => go('course', { openCourse: state.courses.find((c) => c.id === id) }),
@@ -586,7 +716,7 @@ function whereIAm() {
 
 const setArchived = once(async (archived) => {
   const round = { ...state.openRound, archived, version: state.openRound.version + 1, savedAt: new Date().toISOString() };
-  await keepRound(round, { finishesDraft: false });
+  const { sending } = await keepRound(round, { finishesDraft: false });
   go('round', { openRound: round });
   // An unfinished edit now follows the version just saved.
   const edit = state.drafts.find((d) => d.id === round.id);
@@ -594,7 +724,9 @@ const setArchived = once(async (archived) => {
     await keep({ ...edit, baseVersion: round.version });
     state.draft = null;
   }
-  say(archived ? 'Removed from your stats.' : 'Back in your stats.');
+  const said = archived ? 'Removed from your stats.' : 'Back in your stats.';
+  say(said);
+  afterSaving(round, sending, said);
 });
 
 function changeSettings(changes) {
@@ -625,6 +757,7 @@ async function importFile(file) {
   const found = readExport(await file.text(), await store.load());
   await store.bringIn(found);
   await load();
+  backUp(); // rounds brought in go to the Sheet too
   const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? '' : 's'}`;
   const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.length, 'unfinished round')].filter(Boolean);
   const clashed = found.clashed.map((c) => (c.kind === 'course' ? `${c.course}, ${c.tees} tees` : `the round at ${c.course || 'a course with no name'} on ${prettyDate(c.date)}`));
@@ -647,6 +780,8 @@ const boxes = {
   foundSlope: (value) => { state.found.slope = value; },
   rating: (value) => { state.sheet.rating = value; },
   slope: (value) => { state.sheet.slope = value; },
+  sheetAddress: (value) => { state.google.form.address = value; },
+  sheetCode: (value) => { state.google.form.code = value; },
   // Like the pace: kept only once the box is left, so the +2 on the way to +2.1 is never saved by itself. A complaint
   // waits for the box to be left too, but goes as soon as what's typed reads as an index.
   officialIndex(value) {
@@ -739,7 +874,8 @@ app.addEventListener('change', (event) => {
 async function load() {
   const kept = await store.load();
   onScreen = kept.onScreen;
-  Object.assign(state, { settings: kept.settings, drafts: kept.drafts, rounds: latest(kept.rounds).sort(byDate), courses: latest(kept.courses) });
+  Object.assign(state, { settings: kept.settings, drafts: kept.drafts, rounds: latest(kept.rounds).sort(byDate), courses: latest(kept.courses), versions: kept.rounds });
+  Object.assign(state.google, { connection: kept.google, sent: new Set(kept.googleSent.keys), at: kept.googleSent.at });
 }
 
 /** Get everything that's been kept, and carry on from where the app was closed. */
@@ -762,6 +898,17 @@ async function start() {
     state.offline = offline;
     show();
   });
+  backUp();
 }
+
+// Anything waiting goes as soon as it can: when the signal comes back, when the app comes back to the front, and every
+// minute while it's open. A phone doesn't let a closed app send anything, so that waits for the app to be opened.
+addEventListener('online', () => backUp());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) backUp();
+});
+setInterval(() => {
+  if (!document.hidden && state.google.connection && waitingOf(state.versions, state.google.sent).length) backUp();
+}, 60_000);
 
 start();

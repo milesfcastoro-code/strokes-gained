@@ -1,12 +1,15 @@
-/* Made for an iPhone 17 Pro held in a glove in the sun: dark on light whatever the phone's setting, and nothing to tap
-   smaller than a thumb (SPEC.md section 7). Colours, type and timings come from ../shared/tokens.css, loaded first.
-   Anything read during a round reaches 7:1 (tests/contrast.test.js). */
+/* Made for an iPhone 17 Pro held in a glove in the sun: dark on light, and nothing to tap smaller than a thumb (SPEC.md
+   section 7). Dark mode, off unless Miles turns it on in Settings, is the block at the end. Colours, type and timings
+   come from ../shared/tokens.css, loaded first. Anything read during a round reaches 7:1, in both (tests/contrast.test.js). */
 
 :root {
   --hair: rgba(15, 23, 19, .1);
   --gap: 10px; --side: 16px;
   --lift: 0 0 0 1px var(--hair), 0 2px 5px rgba(15, 23, 19, .06);
   color-scheme: light;
+  /* The drawings of a hole, in the manner of a yardage book, and the field behind a saved round's score. */
+  --field: #dfebd6; --field-line: #8ab37d; --field-fill: #bedbaf; --field-mown: #cbe0bf;
+  --field-sand: #f3e3b6; --field-sand-line: #dcc583; --field-tree: #b4d0a6; --field-tee: #9cc48c;
   font: 17px/1.35 var(--words);
   color: var(--ink); background: var(--paper);
   -webkit-text-size-adjust: 100%;
@@ -48,22 +51,22 @@ section h2 small { margin-top: 1px; }
 
 /* ---- drawings, in the manner of a yardage book */
 
-.art { position: relative; overflow: hidden; border-radius: 26px; background: #dfebd6; }
+.art { position: relative; overflow: hidden; border-radius: 26px; background: var(--field); }
 .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.art path, .art .ring { fill: none; stroke: #8ab37d; stroke-width: 1.3; }
-.art .fill { fill: #bedbaf; stroke: none; }
-.art .mown { stroke: #cbe0bf; stroke-width: 62; stroke-linecap: round; }
-.art .bunker { fill: #f3e3b6; stroke: #dcc583; stroke-width: 1; }
-.art .tree { fill: #b4d0a6; }
-.art .teeing { fill: #9cc48c; }
+.art path, .art .ring { fill: none; stroke: var(--field-line); stroke-width: 1.3; }
+.art .fill { fill: var(--field-fill); stroke: none; }
+.art .mown { stroke: var(--field-mown); stroke-width: 62; stroke-linecap: round; }
+.art .bunker { fill: var(--field-sand); stroke: var(--field-sand-line); stroke-width: 1; }
+.art .tree { fill: var(--field-tree); }
+.art .teeing { fill: var(--field-tee); }
 .art .pin { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
 .art .cloth { fill: var(--flag); stroke: none; }
 
 /* ---- buttons, rows and choices */
 
 .big { min-height: 62px; width: 100%; border-radius: 18px; font-size: 19px; font-weight: 650; background: var(--card); box-shadow: var(--lift); }
-.big.primary, .go { background: var(--go); color: #fff; box-shadow: none; }
-.big.danger { background: var(--lost-ink); color: #fff; box-shadow: none; }
+.big.primary, .go { background: var(--go); color: var(--on-go); box-shadow: none; }
+.big.danger { background: var(--lost-ink); color: var(--on-lost); box-shadow: none; }
 .big:disabled, .go:disabled { background: var(--well); color: var(--ink-2); }
 
 /* Rows sit together on one card. */
@@ -89,18 +92,18 @@ section > .row, .scroll > .row, .row.flat { background: var(--card); border-radi
 .sg { font-family: var(--numbers); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sg.gain { color: var(--gained-ink); } .sg.loss { color: var(--lost-ink); }
 
-.badge { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--ink); color: #fff; font: 700 24px/1 var(--numbers); padding-top: 2px; }
+.badge { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--ink); color: var(--on-ink); font: 700 24px/1 var(--numbers); padding-top: 2px; }
 .badge.small { width: 34px; height: 34px; font-size: 17px; background: var(--well); color: var(--ink); }
-.resume { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px 16px 16px 20px; border-radius: 22px; background: var(--go); color: #fff; }
-.resume small { color: var(--on-band-2); }
+.resume { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px 16px 16px 20px; border-radius: 22px; background: var(--go); color: var(--on-go); }
+.resume small { color: var(--on-go-2); }
 .resume b { font-size: 22px; font-weight: 700; letter-spacing: -.015em; display: block; }
-.resume .badge { background: #fff; color: var(--go); }
+.resume .badge { background: var(--on-go); color: var(--go); }
 .resume ~ .big.primary { background: var(--card); color: var(--ink); box-shadow: var(--lift); }
 
 /* One of several: a track with the pick filled in. */
 .choices { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: var(--well); }
 .choices button { flex: 1; min-height: 52px; padding: 4px 2px; border-radius: 14px; font-weight: 600; }
-.choices button[aria-pressed="true"] { background: var(--go); color: #fff; }
+.choices button[aria-pressed="true"] { background: var(--go); color: var(--on-go); }
 .block { display: grid; gap: 8px; }
 .block h2 small { display: inline; margin-left: 2px; }
 
@@ -113,8 +116,8 @@ textarea { resize: none; display: block; }
 .empty { font-size: 17px; }
 .note { background: var(--card); box-shadow: var(--lift); border-radius: 20px; padding: 16px 18px; }
 .note h2 { color: var(--ink); }
-.note.warn { background: var(--warn); box-shadow: 0 0 0 1px #ecd590; }
-.note.bad { background: var(--bad); box-shadow: 0 0 0 1px #f0bdb7; }
+.note.warn { background: var(--warn); box-shadow: 0 0 0 1px var(--warn-line); }
+.note.bad { background: var(--bad); box-shadow: 0 0 0 1px var(--bad-line); }
 .note .list { background: none; box-shadow: none; border-radius: 0; margin: 0 -18px -10px; }
 .note .row { font-size: 16px; }
 .note .badge.small { background: rgba(15, 23, 19, .08); }
@@ -153,8 +156,8 @@ header.hole button.figure { min-height: 52px; min-width: 64px; padding: 0 0 0 8p
 .lie { min-height: 58px; border-radius: 16px; background: var(--tint); box-shadow: inset 0 0 0 1px rgba(15, 23, 19, .08); font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
 .lies.seven .lie { font-size: 16px; min-height: 54px; }
 .lie small { font-size: 12px; line-height: 1.1; font-weight: 600; }
-.lie[aria-pressed="true"] { background: var(--lie); color: #fff; box-shadow: none; }
-.lie[aria-pressed="true"] small { color: #fff; opacity: .9; }
+.lie[aria-pressed="true"] { background: var(--lie); color: var(--on-lie); box-shadow: none; }
+.lie[aria-pressed="true"] small { color: var(--on-lie); opacity: .9; }
 .fairway { --lie: var(--lie-fairway); --tint: var(--tint-fairway); } .rough { --lie: var(--lie-rough); --tint: var(--tint-rough); } .sand { --lie: var(--lie-sand); --tint: var(--tint-sand); }
 .recovery { --lie: var(--lie-recovery); --tint: var(--tint-recovery); } .fringe { --lie: var(--lie-fringe); --tint: var(--tint-fringe); } .green { --lie: var(--lie-green); --tint: var(--tint-green); } .tee { --lie: var(--lie-tee); --tint: var(--tint-tee); }
 .dot { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--lie); }
@@ -181,7 +184,7 @@ header.hole button.figure { min-height: 52px; min-width: 64px; padding: 0 0 0 8p
 .nine { grid-template-columns: repeat(3, 1fr); }
 .nine button, .two button { background: var(--card); display: grid; place-items: center; font-weight: 650; font-size: 18px; }
 .nine .icon { width: 22px; height: 22px; }
-.nine button[aria-pressed="true"], .two button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.nine button[aria-pressed="true"], .two button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 
 .keypad { flex: 1 1 210px; min-height: 186px; max-height: 280px; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 7px; }
 .keypad button { border-radius: 14px; background: var(--card); box-shadow: var(--lift); font: 700 29px/1 var(--numbers); display: grid; place-items: center; }
@@ -244,7 +247,7 @@ header.hole button.figure { min-height: 52px; min-width: 64px; padding: 0 0 0 8p
 
 /* ---- a saved round */
 
-.hero { grid-template-columns: 1.5fr 1fr; gap: 12px; align-items: end; padding: 22px 22px 20px; border-radius: 26px; background: #dfebd6; }
+.hero { grid-template-columns: 1.5fr 1fr; gap: 12px; align-items: end; padding: 22px 22px 20px; border-radius: 26px; background: var(--field); }
 .hero small { color: var(--ink-2); }
 .hero .big { background: none; box-shadow: none; min-height: 0; font: 700 42px/1 var(--numbers); width: auto; }
 .hero > div:first-child .big { font-size: 70px; letter-spacing: -.025em; }
@@ -314,7 +317,7 @@ select { width: 100%; min-height: 56px; padding: 10px 44px 10px 16px; border: 0;
 .hero .big i { font-size: 28px; color: var(--ink-2); }
 .credit { color: var(--ink-2); font-size: 12px; text-align: center; padding-bottom: 8px; }
 .diff { min-width: 62px; padding: 5px 10px 3px; border-radius: 999px; text-align: center; font: 700 20px/1.1 var(--numbers); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--hair); }
-.diff.used { background: var(--go); color: #fff; box-shadow: none; }
+.diff.used { background: var(--go); color: var(--on-go); box-shadow: none; }
 
 /* ---- sheets and messages */
 
@@ -335,9 +338,9 @@ select { width: 100%; min-height: 56px; padding: 10px 44px 10px 16px; border: 0;
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .grid.three { grid-template-columns: repeat(3, 1fr); }
 .grid button { min-height: 58px; border-radius: 16px; background: var(--card); box-shadow: var(--lift); font-weight: 600; font-size: 18px; }
-.grid button[aria-pressed="true"] { background: var(--go); color: #fff; }
-.toast { position: absolute; left: 14px; right: 14px; top: calc(env(safe-area-inset-top) + 8px); z-index: 9; padding: 14px 18px; border-radius: 18px; background: var(--ink); color: #fff; font-weight: 600; pointer-events: none; }
-.trouble { position: relative; z-index: 4; padding: 12px var(--side); background: var(--lost-ink); color: #fff; font-weight: 650; font-size: 15px; }
+.grid button[aria-pressed="true"] { background: var(--go); color: var(--on-go); }
+.toast { position: absolute; left: 14px; right: 14px; top: calc(env(safe-area-inset-top) + 8px); z-index: 9; padding: 14px 18px; border-radius: 18px; background: var(--ink); color: var(--on-ink); font-weight: 600; pointer-events: none; }
+.trouble { position: relative; z-index: 4; padding: 12px var(--side); background: var(--lost-ink); color: var(--on-lost); font-weight: 650; font-size: 15px; }
 #app:has(.trouble) { display: flex; flex-direction: column; }
 #app:has(.trouble) > .screen { flex: 1; min-height: 0; overflow-y: auto; }
 
@@ -361,3 +364,28 @@ select { width: 100%; min-height: 56px; padding: 10px 44px 10px 16px; border: 0;
 .versus { font-size: 15px; color: var(--ink-2); margin: -2px 0 6px; }
 .band .versus { color: var(--on-band-2); margin: 4px 0 0; }
 .levels .choices { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+/* ---- dark mode: off unless Miles turns it on in Settings (SPEC.md section 7). The colours are the desktop's dark, with
+   the phone's own in shared/tokens.css; these are the outlines, shades and drawings that live here. Cards are told
+   apart by a fine light outline rather than a shadow, which can't be seen on near-black. */
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --hair: rgb(255 255 255 / .09);
+  --lift: 0 0 0 1px var(--hair);
+  --field: #0f1a13; --field-line: #2e5236; --field-fill: #1a3021; --field-mown: #15261a;
+  --field-sand: #3a3220; --field-sand-line: #5c4c2a; --field-tree: #1b3222; --field-tee: #27452d;
+}
+[data-mode="dark"] :is([data-key="home"], [data-key="round"]) { --panel: 0 0 0 1px var(--panel-line); }
+[data-mode="dark"] .dock { background: linear-gradient(rgb(8 9 10 / 0), var(--paper) 18px); }
+/* A press lightens rather than darkens, so it still shows on a dark button. */
+[data-mode="dark"] button:not(:disabled):active, [data-mode="dark"] summary:active { filter: brightness(1.25); }
+[data-mode="dark"] .lie { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+[data-mode="dark"] .lie[aria-pressed="true"] { box-shadow: none; }
+[data-mode="dark"] :is(.nine, .two) { background: rgb(255 255 255 / .14); box-shadow: 0 0 0 1px rgb(255 255 255 / .14); }
+[data-mode="dark"] .note .badge.small { background: rgb(255 255 255 / .08); }
+/* A message over the screen: raised grey rather than a bright white strip at night. */
+[data-mode="dark"] .toast { background: #262c29; color: var(--ink); box-shadow: 0 0 0 1px var(--hair); }
+[data-mode="dark"] .shade { background: rgb(0 0 0 / .6); }
+[data-mode="dark"] .sheet { box-shadow: 0 -1px 0 var(--hair); }
+[data-mode="dark"] select { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23a9b2ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m1.5 1.5 5.5 5.5 5.5-5.5'/></svg>"); }

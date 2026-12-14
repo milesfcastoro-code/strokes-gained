@@ -1,22 +1,23 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '9d87d344bc59';
+const VERSION = '435d6e6542a9';
 const FILES = {
-  "index.html": "d4a4dd031d98f53c565e9347aa379848806d4bd35fb5ed37afe244522fd9ac06",
-  "style.css": "ac2157268072f1b8d14adc50724a1a0d5a07182f03a5b626f223e54cf3c07407",
+  "index.html": "5f855fab6fffb2d9c16f8958a61375fe97254758c1e8b9cab59e9bcf03b32d65",
+  "style.css": "7d0ed0a568798cb1017e5725cdbcad8edd2fe686b70c5a4d48b337cd0a92232f",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "c434a59406a8081938d6cf02f28f583453afb190a7bb8520069d99eef5ab5ffe",
+  "app.js": "7c8e8608cdbaebda31aedc8daf22b5610cbd8ec214d1a553161938d78d4f181b",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
+  "google-sheet.js": "0af696a690dcbf6222d1d8724b6937d4f9a5ef837fabeb94005663c74fc091da",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
   "round.js": "308432c0d69148aafa0b1792e953ff58d8b9491666ea8796d79ce972e41d6df7",
-  "screens.js": "2b6a827050862baea77e6fd0c06e9c9fdbb552cf507a10c4f0ca12af5ad3a23a",
-  "store.js": "d1cc97b4ac5800d11121b84a4e696e6012bbde9254044d313555d0daedaaf37e",
+  "screens.js": "d5d9a17c06f2628c2e1244c8b714732538215903342b62e3aba34f0087f061f4",
+  "store.js": "5559041ce595e50b509dc3b1f1875e4952d5a8a60b7e4824559a0cc6f7803b1f",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
   "words.js": "b20a02b29c0f98897f58fa95a95f2212d5e1700444070fb836c30fd5735895b2",
   "../engine/index.js": "d18208f4357e73351ea0b988a199896bb2ef3d157c15ea536dc13ae95ac3172f",
@@ -25,8 +26,8 @@ const FILES = {
   "../engine/checks.js": "8ca547b4728da5bbfd9327e67b3ee90036b55ad0caaf8ee0ca48522fa6955474",
   "../engine/find-course.js": "7df1c6aa00d63933b3a53714c4f862bbef10ca19de80f9a8e93d9b1a5356168f",
   "../engine/handicap.js": "eb4022a06418d054a85135dde23250d1e0327b739e9911a6c1d4954afeff514b",
-  "../engine/stats.js": "cd4a0e234e38c52db3ab5504872f14d1330d9f0597aa4f6291439936bd26477f",
-  "../shared/tokens.css": "03f3edcc448b04c533e90b401639d986d436e7f44e0927ff2f718244f277c9d8",
+  "../engine/stats.js": "7e5a50cb7216cda5dccfcdb1357ef1fa1daa428c8ef0304fc2ac205249d6cac8",
+  "../shared/tokens.css": "a870834789664b0292be9f687d5126fca50c0c6fcd9ee493fcb71f742397b672",
   "../shared/charts.css": "b9b45ed2cf4148d3548a5ddcce9f637bd798365d6d86cde646ee733b62cb8c17",
   "../shared/html.js": "1381af3582b4bdc738f70e7933a2bf1fe191a9d8f9f4e787f25c229d5c5dc315",
   "../shared/draw.js": "ca7cb86fec2304506307c16def86d6eb1df8f2aee713a0980b57c4fa495e855b",
