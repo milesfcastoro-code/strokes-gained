@@ -14,7 +14,7 @@
 //
 // The groups on the Stats tabs also carry perRound: strokes gained a full round (R29), or null with no full round.
 
-import { DEFAULT_LEVEL, inYards, makeChance } from './expected.js';
+import { DEFAULT_LEVEL, expectedStrokes, inYards, makeChance } from './expected.js';
 import { CATEGORIES, isEligible, LEAK_BUCKETS, MISSES, penaltyStrokes, scoreRound } from './scoring.js';
 
 export { makeChance };
@@ -298,6 +298,158 @@ export function offTheTee(book) {
       const measured = some.filter((s) => straight.has(`${s.roundId} ${s.hole}`) && penaltyStrokes(s) === 0);
       return { club, label, ...counted(book, some), fairways: fairways(some), yards: mean(measured, (s) => s.distance - s.leftYards), measured: measured.length };
     }),
+  };
+}
+
+// ---------------------------------------------------------------- length or accuracy (Miles, 13 December 2026)
+
+/**
+ * The Tour's driving, the two numbers the split below rests on. Both cover the years the baseline does (2003 to 2010),
+ * so that a Tour drive averages 0 against it, as the split needs.
+ *   fairways: the share of par-4 and par-5 tee shots that found the fairway, 63%: 63.4, 63.5, 63.4 and 62.3% in 2006
+ *     to 2009. Wiseman, Habibullah and Friar (2011), "The importance of driving distance and driving accuracy on the
+ *     PGA and Champions Tours", The Sport Journal, Table 1.
+ *   missCost: a missed fairway's cost, 0.35 strokes: the average hole score after missing the fairway minus after
+ *     hitting it, penalties and the shorter roll in the rough included; 0.32 to 0.37 each year from 1992 to 2018, with
+ *     no trend. Broadie (2019), "Components of Superior Professional Golf Scoring From 1983 to 2018", section 6, page 14.
+ */
+export const TOUR_DRIVING = { fairways: 0.63, missCost: 0.35 };
+/** What a Tour drive that finds the fairway gains: the Tour averages 0, so its hits make up for its misses. */
+export const TOUR_HIT = (1 - TOUR_DRIVING.fairways) * TOUR_DRIVING.missCost;
+/** Strokes a round: when length and accuracy are closer than this, neither is the strength. */
+export const CLOSE_CALL = 0.1;
+/** The steps in the what-if table: more yards on every drive, and more of the fairways hit (0.05 is 5 more in 100). */
+export const MORE_YARDS = [5, 10, 15, 20];
+export const MORE_FAIRWAYS = [0.05, 0.1, 0.15, 0.2];
+/** Yards: a drive that finishes this close already gets no closer with more length. */
+export const AT_THE_GREEN = 30;
+
+/**
+ * Each par 4 and 5 with a tee shot: its tee shots, a re-tee going with the drive it replays, whether the drive found the
+ * fairway (as Fairways hit counts it), and the strokes gained of its tee shots together.
+ */
+function driveHoles(book) {
+  const holes = new Map();
+  for (const s of inCategory(book, 'offTheTee')) {
+    const key = `${s.roundId} ${s.hole}`;
+    if (!holes.has(key)) holes.set(key, []);
+    holes.get(key).push(s);
+  }
+  return [...holes.values()].map((shots) => ({ roundId: shots[0].roundId, shots, hit: hitFairway(shots[0]), strokesGained: sum(shots, (s) => s.strokesGained) }));
+}
+
+/** The drives in full rounds, a round: what turns a drive's worth into a round's (R29). null with no full round. */
+function drivesARound(book, holes) {
+  if (!book.eligible.length) return null;
+  const full = new Set(book.eligible.map((e) => e.id));
+  return holes.filter((h) => full.has(h.roundId)).length / book.eligible.length;
+}
+
+/**
+ * Where strokes gained off the tee comes from: length, or accuracy. Always against the PGA Tour, whatever level is
+ * picked, since only the Tour has published driving numbers (R68).
+ *
+ * When a drive of Miles's and a Tour drive both find the fairway, only how far they went tells them apart, so length is
+ * what his hits gain over the Tour's (TOUR_HIT). Accuracy is the rest: what his misses cost against what the Tour's do.
+ * It splits again into how often he misses (his fairway rate against the Tour's, at the Tour's miss cost) and what a
+ * miss costs him (his average hit minus his average miss, against the Tour's 0.35, on the drives he missed). On each
+ * hole the three add up to its tee shots' strokes gained, so a round's add up to All tee shots a round.
+ *
+ *   { level, drives, rounds, thin, penalties, fairways: { made, tried, rate, tour },
+ *     hit, miss: averages a drive; missCost: { yours, tour } (null without a hit and a miss),
+ *     length, accuracy, often, cost, total: { perRound, perDrive, shots }    perRound null with no full round
+ *     strength: 'length' | 'accuracy' | 'even' | null }                       null until a drive finds the fairway
+ */
+export function lengthOrAccuracy(book) {
+  const tour = (book.level ?? DEFAULT_LEVEL) === DEFAULT_LEVEL ? book : openBook(book.entries.map((e) => e.round));
+  const holes = driveHoles(tour);
+  const hits = holes.filter((h) => h.hit), misses = holes.filter((h) => !h.hit);
+  const hit = mean(hits, (h) => h.strokesGained), miss = mean(misses, (h) => h.strokesGained);
+  const { fairways: tourRate, missCost: tourCost } = TOUR_DRIVING;
+  const parts = (h) => (h.hit
+    ? { length: h.strokesGained - TOUR_HIT, often: (1 - tourRate) * tourCost, cost: 0 }
+    : { length: hit - TOUR_HIT, often: -tourRate * tourCost, cost: tourCost - (hit - h.strokesGained) });
+  const full = new Set(tour.eligible.map((e) => e.id));
+  // Each part over every drive; behind: the drives it's measured on, for the page to list.
+  const part = (name, behind) => {
+    const shots = behind.flatMap((h) => h.shots);
+    if (hit === null) return { perRound: null, perDrive: null, shots };
+    const values = holes.map((h) => ({ h, value: name === 'accuracy' ? parts(h).often + parts(h).cost : parts(h)[name] }));
+    return {
+      perRound: tour.eligible.length ? sum(values.filter(({ h }) => full.has(h.roundId)), (v) => v.value) / tour.eligible.length : null,
+      perDrive: mean(values, (v) => v.value),
+      shots,
+    };
+  };
+  const length = part('length', hits), accuracy = part('accuracy', misses);
+  const strength = length.perRound === null ? null
+    : Math.abs(length.perRound - accuracy.perRound) < CLOSE_CALL ? 'even' : length.perRound > accuracy.perRound ? 'length' : 'accuracy';
+  return {
+    level: DEFAULT_LEVEL,
+    drives: holes.length,
+    rounds: new Set(holes.map((h) => h.roundId)).size,
+    thin: holes.length < ENOUGH_SHOTS,
+    penalties: holes.filter((h) => h.shots.some((s) => penaltyStrokes(s) > 0)).length,
+    fairways: { ...share(hits.length, holes.length), tour: tourRate, shots: holes.map((h) => h.shots[0]) },
+    hit, miss,
+    missCost: { yours: hit !== null && miss !== null ? hit - miss : null, tour: tourCost },
+    length,
+    accuracy,
+    often: part('often', holes),
+    cost: part('cost', misses),
+    total: { perRound: perFullRound(tour, holes.flatMap((h) => h.shots)), perDrive: mean(holes, (h) => h.strokesGained), shots: holes.flatMap((h) => h.shots) },
+    strength,
+  };
+}
+
+/** Strokes gained a tee shot would have had finishing `yards` closer, in the same lie, but no closer than AT_THE_GREEN. */
+function longer(shot, yards, level) {
+  if (penaltyStrokes(shot) > 0 || shot.holed || inYards(shot.next.lie, shot.next.distance) <= AT_THE_GREEN || shot.next.lie === 'green' || shot.next.lie === 'fringe') return 0;
+  const left = shot.next.distance, nearer = Math.max(left - yards, AT_THE_GREEN);
+  return expectedStrokes(shot.next.lie, left, level) - expectedStrokes(shot.next.lie, nearer, level);
+}
+
+/**
+ * What more would be worth, in strokes a round, against the level picked. Rows: the fairway rate now and up to 20 more
+ * in every 100 drives (never past all of them). Columns: length now and up to 20 yards more on every drive.
+ *
+ *   More length: every tee shot finishes that many yards closer, in the same lie, but no closer than 30 yards; one that
+ *   cost a penalty, or finished that close already, gains nothing.
+ *   More fairways: each turns an average miss into an average hit, at the length of that column.
+ *
+ *   { rate, drivesARound, thin, perFairway, perYard, yardsForAFairway,
+ *     rows: [{ more, rate, cells: [{ yards, perRound }] }] }     perRound null with no full round
+ * perFairway: one more fairway a round; perYard: one more yard a drive; yardsForAFairway: the yards worth as much.
+ */
+export function whatMoreIsWorth(book) {
+  const level = book.level ?? DEFAULT_LEVEL;
+  const holes = driveHoles(book);
+  const hits = holes.filter((h) => h.hit), misses = holes.filter((h) => !h.hit);
+  const rate = holes.length ? hits.length / holes.length : null;
+  const n = drivesARound(book, holes);
+  const at = (some, yards) => mean(some, (h) => h.strokesGained + sum(h.shots, (s) => longer(s, yards, level)));
+  // A drive's worth at this length and fairway rate. A side with no drives has no average, and never needs one: at a
+  // rate of 0 or 1 its share is nothing, and more fairways need a hit to turn a miss into.
+  const worth = (yards, fairways) => (fairways > 0 ? fairways * at(hits, yards) : 0) + (fairways < 1 ? (1 - fairways) * at(misses, yards) : 0);
+  const now = holes.length ? worth(0, rate) : null;
+  const steps = holes.length ? [0, ...MORE_FAIRWAYS.filter((more) => hits.length && rate + more <= 1 + 1e-9)] : [];
+  const rows = steps.map((more) => ({
+    more,
+    rate: rate + more,
+    cells: [0, ...MORE_YARDS].map((yards) => ({ yards, perRound: n === null ? null : (worth(yards, rate + more) - now) * n })),
+  }));
+  const perFairway = hits.length && misses.length ? at(hits, 0) - at(misses, 0) : null;
+  const perYard = holes.length ? (worth(10, rate) - now) / 10 : null;
+  return {
+    rate,
+    drives: holes.length,
+    drivesARound: n,
+    thin: holes.length < ENOUGH_SHOTS,
+    level,
+    perFairway,
+    perYard,
+    yardsForAFairway: perFairway > 0 && perYard > 0 && n ? perFairway / (perYard * n) : null,
+    rows,
   };
 }
 

@@ -377,6 +377,10 @@ select { width: 100%; min-height: 56px; padding: 10px 44px 10px 16px; border: 0;
   --field-sand: #3a3220; --field-sand-line: #5c4c2a; --field-tree: #1b3222; --field-tee: #27452d;
 }
 [data-mode="dark"] :is([data-key="home"], [data-key="round"]) { --panel: 0 0 0 1px var(--panel-line); }
+/* The band across the top of Home, a saved round and the round so far keeps the desktop's near-black, with a fine
+   light line to mark where it ends (Miles, 13 December 2026: without it the band blended into the page; he tried
+   light mode's deep green and preferred this). */
+[data-mode="dark"] .band { box-shadow: 0 1px 0 rgb(255 255 255 / .16); }
 [data-mode="dark"] .dock { background: linear-gradient(rgb(8 9 10 / 0), var(--paper) 18px); }
 /* A press lightens rather than darkens, so it still shows on a dark button. */
 [data-mode="dark"] button:not(:disabled):active, [data-mode="dark"] summary:active { filter: brightness(1.25); }

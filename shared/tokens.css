@@ -164,12 +164,6 @@
 :root[data-mode="dark"][data-app="phone"] {
   --ink-2: #a9b2ad;
   --gained-ink-sun: #6fd69c;
-  /* The band across the top of Home, a saved round and the round so far: the deep green of light mode, with light
-     mode's words and marks on it (Miles, 13 December 2026: the near-black band blended into the page). */
-  --band: #0b3628;
-  --on-band-2: #cfe3d8;
-  --band-gained: #96e4b6;
-  --band-lost: #f27b6b;
 
   --lie-tee: #85aaea;
   --lie-fairway: #7cc46a;
