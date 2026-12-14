@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'be56dd5e138f';
+const VERSION = '38ac5c8b6236';
 const FILES = {
   "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
   "style.css": "7d0ed0a568798cb1017e5725cdbcad8edd2fe686b70c5a4d48b337cd0a92232f",
@@ -27,7 +27,7 @@ const FILES = {
   "../engine/find-course.js": "7df1c6aa00d63933b3a53714c4f862bbef10ca19de80f9a8e93d9b1a5356168f",
   "../engine/handicap.js": "eb4022a06418d054a85135dde23250d1e0327b739e9911a6c1d4954afeff514b",
   "../engine/stats.js": "a4502b96d2baac30a9de6c1789df8fedb1e59737725fd0f3c8267f2315d92ca0",
-  "../shared/tokens.css": "a870834789664b0292be9f687d5126fca50c0c6fcd9ee493fcb71f742397b672",
+  "../shared/tokens.css": "bde9b43b81734fb593597b049c26625e3e66049ed92c2e128484f7eb2e91ba51",
   "../shared/charts.css": "b9b45ed2cf4148d3548a5ddcce9f637bd798365d6d86cde646ee733b62cb8c17",
   "../shared/html.js": "1381af3582b4bdc738f70e7933a2bf1fe191a9d8f9f4e787f25c229d5c5dc315",
   "../shared/draw.js": "ca7cb86fec2304506307c16def86d6eb1df8f2aee713a0980b57c4fa495e855b",
