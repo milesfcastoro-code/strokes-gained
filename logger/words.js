@@ -29,11 +29,17 @@ export function scoreName(score, par) {
   return names[score - par] ?? `${toPar(score - par)} on the hole`;
 }
 
-/** 2026-12-10 as Thu 10 Dec, with the year if it isn't this one. */
+/** 2026-12-10 as Thu, Dec 10, with the year if it isn't this one. */
 export function prettyDate(date, now = new Date()) {
   const [y, m, d] = date.split('-').map(Number);
   if (!y || !m || !d) return 'No date';
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(y !== now.getFullYear() && { year: 'numeric' }) });
+}
+
+/** 2026-12-10 as December 10, 2026, for the round card. */
+export function longDate(date) {
+  const [y, m, d] = (date ?? '').split('-').map(Number);
+  return y && m && d ? new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
 }
 
 const tidyNumber = (n) => String(Math.round(n * 10) / 10);

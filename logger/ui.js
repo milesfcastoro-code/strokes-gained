@@ -1,22 +1,7 @@
 // Turning a screen into a page: text to HTML, and HTML onto the page without disturbing what hasn't changed.
 
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-class Markup {
-  constructor(text) { this.text = text; }
-  toString() { return this.text; }
-}
-
-/** html`<p>${anything}</p>`. Whatever goes in is made safe, unless it came from html`` itself. Nothing shows for null, undefined, true or false. */
-export function html(parts, ...values) {
-  return new Markup(parts.reduce((out, part, i) => out + show(values[i - 1]) + part));
-}
-
-function show(value) {
-  if (value === null || value === undefined || value === true || value === false) return '';
-  if (Array.isArray(value)) return value.map(show).join('');
-  return value instanceof Markup ? value.text : String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
-}
+// The same html`` as the desktop's, so drawings from shared/ fit into a screen.
+export { html } from '../shared/html.js';
 
 /**
  * Make the page match the markup by changing only what's different. Buttons stay the same buttons, so a quick second

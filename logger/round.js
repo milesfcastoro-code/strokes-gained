@@ -6,7 +6,8 @@
 //     puttUnit, feetPerPace,        set when the round starts and kept, so every putt in it converts the same way (R11)
 //     holes: { 5: hole, ... },      only the ones visited
 //     at: 5,                        the hole on the screen
-//     entry: { lie, typed, thick }  the spot being typed in
+//     entry: { lie, typed, thick, club }  the spot being typed in, and the club for the shot from there (club only
+//                                   once one is picked). On the tee, entry.club is the tee shot's club.
 //     undo: [...]                   what to put back, latest last
 //   }
 //   hole = { number, par, yards, straight, shots, outcome, finish, score, nextPenalty }
@@ -114,14 +115,21 @@ export function nextHoleNumber(draft) {
   return order[order.indexOf(draft.at) + 1] ?? null;
 }
 
-/** Par, yardage and whether it's straight. Changing the yardage of a hole that's been started changes its tee shot. */
+/**
+ * Par, yardage and whether it's straight. Changing the yardage of a hole that's been started changes its tee shot, and
+ * any re-tee after a penalty, which is played from the same tee (R12, C4).
+ */
 export function setHole(draft, number, { par, yards, straight }) {
   return change(draft, number, 'hole details', (hole) => {
     if (par) hole.par = par;
     if (straight !== undefined) hole.straight = straight;
     if (yards) {
       hole.yards = yards;
-      if (hole.shots[0]?.lie === 'tee') hole.shots[0].distance = yards;
+      const first = hole.shots[0];
+      if (first?.lie === 'tee') {
+        const was = first.distance;
+        for (const shot of hole.shots) if (shot.lie === 'tee' && shot.distance === was) shot.distance = yards;
+      }
     }
     hole.adjusted = true;
   });
@@ -172,18 +180,41 @@ export const entrySpot = (draft) => spotFrom(draft.entry, draft);
 
 const last = (hole) => hole.shots.at(-1);
 
-export function teeOff(draft, club = '') {
+/** The tee shot, with the club picked for it on the tee screen unless one is given. */
+export function teeOff(draft, club = draft.entry.club ?? '') {
   return change(draft, draft.at, 'tee shot', (hole) => {
     if (!hole.par || !hole.yards) throw new Error('This hole needs its par and yardage first');
     addShot(hole, { lie: 'tee', distance: hole.yards, ...(club && { club }) });
   });
 }
 
+/**
+ * The club picked for the shot about to be played: from the tee, or from the spot being typed in. It's picked while
+ * the spot is typed and saved on the shot that starts there, so a club is always the one hit on that shot (R8).
+ */
+export function chooseClub(draft, club) {
+  const { club: _, ...entry } = draft.entry;
+  return { ...draft, entry: club ? { ...entry, club } : entry };
+}
+
+/** The spot typed in as a shot, with its club if it's a full swing; a club means nothing on a putt or a chip (R8). */
+function shotFrom(draft, spot) {
+  const { club } = draft.entry;
+  return club && isFullSwing(spot, currentHole(draft).par) ? { ...spot, club } : spot;
+}
+
+/** Whether a shot from the spot typed in is one the club is asked for, as Club on every full swing has it. */
+export const entryIsFullSwing = (draft) => {
+  const spot = entrySpot(draft);
+  return Boolean(spot) && isFullSwing(spot, currentHole(draft).par);
+};
+
 /** Next: the spot typed in is where the next shot starts. */
 export function next(draft) {
   const spot = entrySpot(draft);
   if (!spot) throw new Error('That spot needs a lie and a distance');
-  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, spot));
+  const shot = shotFrom(draft, spot);
+  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, shot));
   // A putt that misses nearly always leaves another, so Green is picked already.
   return spot.lie === 'green' ? { ...after, entry: { ...BLANK_ENTRY, lie: 'green' } } : after;
 }
@@ -192,7 +223,7 @@ export function next(draft) {
 export function holed(draft) {
   const spot = entrySpot(draft);
   return change(draft, draft.at, 'holed', (hole) => {
-    if (spot) addShot(hole, spot);
+    if (spot) addShot(hole, shotFrom(draft, spot));
     else settlePenalty(hole);
     hole.outcome = 'holed';
   });
@@ -216,6 +247,8 @@ export function penalty(draft, type, { strokes = PENALTIES[type].strokes[0], aga
   const given = { type, strokes };
   return change(draft, draft.at, 'penalty', (hole) => {
     if (upcoming) {
+      // Refused rather than swapped, so a stroke is never lost quietly; +2 covers two at once (Miles, 12 December 2026).
+      if (hole.nextPenalty) throw new Error('The shot coming up already has a penalty. Undo it first, or pick +2.');
       hole.nextPenalty = given;
       return;
     }
@@ -265,12 +298,21 @@ export function markUnknown(draft, score) {
   return change(draft, draft.at, 'unknown hole', (hole) => Object.assign(hole, { outcome: 'unknown', score, nextPenalty: null }));
 }
 
-/** Not finished after all: back to logging the hole. */
+/**
+ * Not finished after all: back to logging the hole. A conceded hole's spot, where the ball lay, goes back in the box
+ * rather than being lost, so Next logs it again.
+ */
 export function reopen(draft, number) {
-  return change(draft, number, 'finished hole', (hole) => Object.assign(hole, { outcome: null, finish: null, score: null }));
+  const was = draft.holes[number];
+  const reopened = change(draft, number, 'finished hole', (hole) => Object.assign(hole, { outcome: null, finish: null, score: null }));
+  return was?.outcome === 'conceded' && was.finish && number === draft.at ? { ...reopened, entry: entryFrom(was.finish) } : reopened;
 }
 
-/** A tag on the shot just played: club, miss or puttMiss. Tapping the one it has takes it off. Undone with the shot. */
+/**
+ * A tag on the shot just played: club, miss or puttMiss. Tapping the one it has takes it off. Undone with the shot.
+ * A club goes on the shot just played only for a re-tee or a shot played again after a penalty, which is logged before
+ * it's hit, or the tee shot's club when it wasn't picked on the tee. Otherwise the club is chooseClub's.
+ */
 export function tagLast(draft, key, value) {
   const hole = structuredClone(currentHole(draft));
   if (last(hole)[key] === value) delete last(hole)[key];
@@ -348,6 +390,17 @@ function change(draft, number, what, edit, { keepEntry = false } = {}) {
   };
 }
 
+/**
+ * What Undo will say, worked out before it undoes: the step, the hole it was on if that isn't the one on the screen,
+ * and whether it takes Miles back to another hole. Empty when there's nothing to undo.
+ */
+export function undoWords(draft) {
+  const step = draft.undo.at(-1);
+  if (!step) return '';
+  if (step.at !== draft.at) return `Back on hole ${step.at}: undid the ${step.what}.`;
+  return `Undid the ${step.what}${step.number !== draft.at ? ` on hole ${step.number}` : ''}.`;
+}
+
 /** Put back whatever the last change did, and go to where it was made, with whatever was typed there. */
 export function undo(draft) {
   const step = draft.undo.at(-1);
@@ -360,6 +413,15 @@ export function undo(draft) {
 /** Strokes taken so far on a hole, penalties included. */
 export const strokesSoFar = (hole) => hole.shots.length + hole.shots.reduce((sum, shot) => sum + penaltyStrokes(shot), 0);
 
+/**
+ * Which stroke the shot just played was, counting penalties before it, as Miles would say it: after an OB tee shot,
+ * the re-tee is his 3rd. The screen's "Shot 4" is strokesSoFar + 1, so both count the same way.
+ */
+export const strokeJustPlayed = (hole) => strokesSoFar(hole) - penaltyStrokes(last(hole));
+
+/** Whether a shot is one the club is asked for: every full swing with the setting on, else par 4 and 5 tee shots (R8). */
+export const asksClub = (shot, par, everyShot) => isFullSwing(shot, par) && (everyShot || (shot.lie === 'tee' && par >= 4));
+
 /** The round so far, against par. Conceded holes have no score (R24), so they're left out. */
 export function runningScore(draft) {
   const scored = plannedHoles(draft).map((n) => draft.holes[n]).filter((hole) => hole && holeScore(toHole(hole)) !== null);
@@ -369,6 +431,13 @@ export function runningScore(draft) {
 }
 
 export const scoreOf = (hole) => holeScore(toHole(hole));
+
+/**
+ * Whether the round so far opens from the score at the top of a hole (Miles, 13 December 2026). Not when it's switched
+ * off in Settings, and never while a tournament round is being played: the Rules of Golf (4.3a) don't allow working
+ * out information from the round during a competition. Editing a saved round comes after the round, so it's allowed.
+ */
+export const showsSoFar = (draft, settings) => settings.sgDuringRound !== false && (draft.roundType !== 'tournament' || draft.baseVersion > 0);
 
 /** A full swing is what can have a miss direction and a club (R8): 40 yards or more, and not a recovery. */
 export const isFullSwing = (shot, par) => ['offTheTee', 'approach'].includes(categoryOf(shot, par)) && shot.lie !== 'recovery';

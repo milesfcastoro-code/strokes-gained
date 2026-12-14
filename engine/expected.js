@@ -1,7 +1,8 @@
-// Expected strokes to hole out: the PGA Tour average from a lie and distance.
-// SPEC.md R2 and R5. The numbers come from baseline/; none are typed in here.
+// Expected strokes to hole out: the PGA Tour average from a lie and distance, or a handicap level's estimate.
+// SPEC.md R2, R5 and section 12. The numbers come from baseline/; none are typed in here.
 
 import baseline from '../baseline/pga-tour-baseline.json' with { type: 'json' };
+import handicaps from '../baseline/handicap-levels.json' with { type: 'json' };
 
 export const FEET_LIES = ['fringe', 'green'];
 export const YARD_LIES = ['tee', 'fairway', 'rough', 'sand', 'recovery'];
@@ -19,16 +20,69 @@ export function inYards(lie, distance) {
   return unitFor(lie) === 'feet' ? distance / 3 : distance;
 }
 
+// ---------------------------------------------------------------- levels (SPEC.md section 12)
+
+/** What strokes gained can be measured against. The Tour is the default; the others are estimates. */
+export const LEVELS = ['tour', ...Object.keys(handicaps.levels)];
+export const DEFAULT_LEVEL = 'tour';
+
+/** A level picked anywhere (a setting, a page address), made safe: anything unknown is the Tour. */
+export function levelOf(value) {
+  const key = String(value ?? DEFAULT_LEVEL);
+  return LEVELS.includes(key) ? key : DEFAULT_LEVEL;
+}
+export const isEstimate = (level) => levelOf(level) !== DEFAULT_LEVEL;
+/** "PGA Tour", "Scratch", "10 handicap". */
+export const levelName = (level) => (isEstimate(level) ? handicaps.levels[levelOf(level)].label : 'PGA Tour');
+/** A page header: "vs PGA Tour", "vs scratch (estimate)", "vs 10 handicap (estimate)". */
+export const versus = (level) => (isEstimate(level) ? `vs ${levelName(level).replace('Scratch', 'scratch')} (estimate)` : 'vs PGA Tour');
+/** In a sentence: "the Tour", "a scratch golfer", "a 10 handicap". */
+export const whoIs = (level) => (!isEstimate(level) ? 'the Tour' : levelOf(level) === '0' ? 'a scratch golfer' : `a ${levelName(level)}`);
+
+function knownLevel(level) {
+  const key = String(level);
+  if (!LEVELS.includes(key)) throw new Error(`Unknown level: ${level}`);
+  return key;
+}
+
 /**
  * E: expected strokes to hole out.
- * distance is in feet for green and fringe, yards for everything else.
+ * distance is in feet for green and fringe, yards for everything else. level: one of LEVELS; the Tour if left out.
  */
-export function expectedStrokes(lie, distance) {
+export function expectedStrokes(lie, distance, level = DEFAULT_LEVEL) {
   const unit = unitFor(lie);
   if (typeof distance !== 'number' || !Number.isFinite(distance) || distance <= 0) {
     throw new Error(`Distance must be a number above zero (got ${distance} from the ${lie})`);
   }
-  return unit === 'feet' ? expectedPutts(distance) : expectedLongGame(lie, distance);
+  const key = knownLevel(level);
+  const tour = unit === 'feet' ? expectedPutts(distance) : expectedLongGame(lie, distance);
+  if (key === DEFAULT_LEVEL) return tour;
+  const table = handicaps.levels[key];
+  return unit === 'feet' ? tour + extraPutts(table.putting, distance) : levelLongGame(table, lie, distance);
+}
+
+// A level off the green: its own value at the Tour table's rows, a straight line between them. Past either end of its
+// rows (under 10 yards, over 600, a tee shot under 100) it keeps the extra it has over the Tour at that end.
+function levelLongGame(table, lie, yards) {
+  const column = handicaps.longGame.columns.indexOf(lie);
+  const rows = table.longGame.rows.filter((row) => row[column] !== null).map((row) => [row[0], row[column]]);
+  const [firstYards, firstValue] = rows[0];
+  const [lastYards, lastValue] = rows[rows.length - 1];
+  if (yards < firstYards) return expectedLongGame(lie, yards) + firstValue - expectedLongGame(lie, firstYards);
+  if (yards > lastYards) return expectedLongGame(lie, yards) + lastValue - expectedLongGame(lie, lastYards);
+  const i = rows.findIndex(([rowYards]) => rowYards >= yards);
+  const [highYards, highValue] = rows[i];
+  if (highYards === yards) return highValue;
+  const [lowYards, lowValue] = rows[i - 1];
+  return lowValue + ((highValue - lowValue) * (yards - lowYards)) / (highYards - lowYards);
+}
+
+// A level on the green and fringe: its extra putts over the Tour, a straight line between lengths, none at 0 ft.
+function extraPutts({ feet, extraPutts: extra }, distance) {
+  if (distance <= feet[0]) return (extra[0] * distance) / feet[0];
+  if (distance >= feet[feet.length - 1]) return extra[extra.length - 1];
+  const i = feet.findIndex((f) => f >= distance);
+  return extra[i - 1] + ((extra[i] - extra[i - 1]) * (distance - feet[i - 1])) / (feet[i] - feet[i - 1]);
 }
 
 // ---------------------------------------------------------------- off the green
@@ -84,8 +138,15 @@ function puttingModel(feet) {
   return p1 + 2 * (1 - p1 - p3) + 3 * p3;
 }
 
-/** The Tour's chance of holing a putt from this many feet. */
-export const makeChance = (feet) => onePuttChance(feet / 3);
+/**
+ * The chance of holing a putt from this many feet: the Tour's, or a level's estimate. A level holes from d feet as
+ * often as the Tour does from d x its stretch (baseline/handicap-levels.json, makeStretch).
+ */
+export function makeChance(feet, level = DEFAULT_LEVEL) {
+  const key = knownLevel(level);
+  const stretch = key === DEFAULT_LEVEL ? 1 : handicaps.levels[key].makeStretch;
+  return onePuttChance((feet * stretch) / 3);
+}
 
 // Broadie equation A1: the putt is on line, and rolls far enough but not too far.
 function onePuttChance(yards) {

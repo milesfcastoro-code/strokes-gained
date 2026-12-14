@@ -3,7 +3,9 @@
 
 import { courseTees, coursesNear, doubts, lengthOf, mergeCourse, readRating, searchCourses, swapNines } from '../engine/find-course.js';
 import { courseOfRound, ratingToKeep, readIndex } from '../engine/handicap.js';
-import { findWarnings, scoreRound } from '../engine/index.js';
+import { findWarnings, levelOf, scoreRound } from '../engine/index.js';
+import { pictureOf } from '../shared/draw.js';
+import { finish as finishMotion, glide, reveal } from '../shared/motion.js';
 import { exportName, makeExport, onlyRound, readExport } from './backup.js';
 import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
 import { copyApp, isInstalled, isPhone, protectStorage, takeOver, useUpdate } from './offline.js';
@@ -11,7 +13,10 @@ import * as log from './round.js';
 import { screen } from './screens.js';
 import { DEFAULT_SETTINGS, latest, openStore } from './store.js';
 import { draw } from './ui.js';
-import { GROUNDS, ROUND_TYPES, WINDS } from './words.js';
+import { GROUNDS, prettyDate, ROUND_TYPES, WINDS } from './words.js';
+
+// What fades in as it's scrolled to on Home and a saved round: each block below the band, and each row in a list.
+const FADING = ':scope > :not(.band, .bar, .band-bar), .list > *, .bars > div';
 
 const app = document.getElementById('app');
 const store = openStore();
@@ -26,7 +31,6 @@ const state = {
   drafts: [],        // rounds not saved yet, and unfinished edits
   draft: null,       // the one on the screen
   edit: null,        // { what: 'shot', 'insert' or 'finish', number, index, entry, tags }: the shot being changed
-  club: '',          // picked on the tee, before the shot is played
   newHole: null,     // { par, yards, straight }, for a hole the course doesn't have yet
   setup: null,       // the round setup screen
   asked: [],         // tags the review screen is asking for
@@ -37,6 +41,9 @@ const state = {
   trouble: null,     // what to say while saving isn't working
   offline: null,     // { ready, update }: see copyApp
   replaced: false,   // the app has been opened somewhere else, so this copy has stopped
+  paceProblem: '',   // why the pace typed in Settings can't be used
+  indexProblem: '',  // why the official index typed on Handicap can't be used
+  reveal: false,     // a round has just been saved: bring its numbers in once
   inBrowser: isPhone() && !isInstalled(),
 };
 
@@ -47,6 +54,24 @@ const SETTLE = 300;
 let shownKey = '';
 let shownAt = 0;
 
+// The round card's picture, made as soon as the card is on the screen. An iPhone only opens the share sheet while the
+// tap that asks for it is fresh, and making the picture takes a moment, so Save image mustn't have to wait for it.
+let cardPicture = null; // { key, file }: file is null until it's made
+// The card names the level it was scored against, so a new level makes a new picture.
+const cardKey = () => `${state.openRound.id} v${state.openRound.version} ${levelOf(state.settings.level)}`;
+
+function readyCard() {
+  const card = state.screen === 'round' && state.openRound && app.querySelector('.roundcard');
+  const key = card && cardKey();
+  if (!card || cardPicture?.key === key) return;
+  const making = { key, file: null };
+  cardPicture = making;
+  pictureOf(card).then(
+    (png) => { making.file = new File([png], `${state.openRound.id}.png`, { type: 'image/png' }); },
+    () => { if (cardPicture === making) cardPicture = null; }, // made again on the tap instead
+  );
+}
+
 function show() {
   state.lastExport = state.settings.lastExport && log.localDate(new Date(state.settings.lastExport));
   state.toExport = state.rounds.filter((r) => !(state.settings.lastExport >= r.savedAt)).length;
@@ -55,7 +80,18 @@ function show() {
   const key = [...app.querySelectorAll('[data-key]')].map((el) => el.dataset.key).join();
   if (key !== shownKey) shownAt = performance.now();
   shownKey = key;
+  // Only after a round is saved, never on a screen used during one (DESIGN.md section 4).
+  if (state.reveal && state.screen === 'round') {
+    state.reveal = false;
+    reveal(app.querySelector('main.screen'));
+  }
+  // Home and a saved round: what's further down fades in as it's scrolled to, and again each time it comes back
+  // (Miles, 12 December). A fade only, so nothing slides under a thumb; never on a screen used during a round.
+  if (state.screen === 'home' || state.screen === 'round') glide(app.querySelector('main.screen'), FADING);
+  readyCard();
 }
+// A tap finishes anything still moving at once, and then does what it was meant to.
+app.addEventListener('pointerdown', () => finishMotion(), { capture: true });
 
 let toastTimer;
 function say(message) {
@@ -150,7 +186,7 @@ const savedVersion = (id) => state.rounds.find((round) => round.id === id);
 
 function toHole(number) {
   keep(log.goTo(state.draft, number, courseOf(state.draft)));
-  go('hole', { club: '', newHole: { par: null, yards: '', straight: null } });
+  go('hole', { newHole: { par: null, yards: '', straight: null } });
 }
 
 const BLANK_TAGS = {};
@@ -180,12 +216,27 @@ const VALUES = { true: true, false: false };
 /** "18" to 18, "true" to true, anything else as it is. */
 const valueOf = (text) => VALUES[text] ?? (/^\d+$/.test(text) ? Number(text) : text);
 
+// A save still being written ignores another tap on its button. Otherwise a double tap works out the same version
+// twice, and the second is refused with a message that sounds as if something went wrong.
+const once = (action) => {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return;
+    busy = true;
+    try {
+      await action(...args);
+    } finally {
+      busy = false;
+    }
+  };
+};
+
 const taps = {
   home: () => go('home', { draft: null }),
   rounds: () => go('rounds'),
-  handicap: () => go('handicap'),
+  handicap: () => go('handicap', { indexProblem: '' }),
   courses: () => go('courses'),
-  settings: () => go('settings'),
+  settings: () => go('settings', { paceProblem: '' }),
   closeSheet: () => { state.sheet = null; },
 
   // ---- starting a round
@@ -263,7 +314,7 @@ const taps = {
     const { number, par, yards } = state.found.holes.find((h) => h.number === Number(hole));
     sheet('changeHole', { number, par, yards: String(yards), straight: null, found: true });
   },
-  async saveFound() {
+  saveFound: once(async () => {
     const { course, tees, ratedYards, holes } = state.found;
     const { rating, slope, problem } = readRating(state.found.rating, state.found.slope);
     const id = courseId(course, tees);
@@ -277,7 +328,7 @@ const taps = {
       go('setup');
     } else go('course', { openCourse: saved });
     say(had ? 'Course updated.' : 'Course saved.');
-  },
+  }),
 
   // ---- a hole that isn't saved yet
   newHoleSet({ name, value }) { state.newHole[name] = valueOf(value); },
@@ -311,11 +362,9 @@ const taps = {
   },
 
   // ---- playing it
-  club({ value }) { state.club = state.club === value ? '' : value; },
-  teeOff() {
-    keep(log.teeOff(state.draft, state.club));
-    state.club = '';
-  },
+  // The club for the shot about to be played, from the tee or from the spot being typed: it goes on that shot.
+  club({ value }) { keep(log.chooseClub(state.draft, state.draft.entry.club === value ? '' : value)); },
+  teeOff: () => keep(log.teeOff(state.draft)),
   lie({ lie }) {
     const entry = typing();
     const thick = lie === 'rough' && entry.lie === 'rough' ? !entry.thick : false;
@@ -328,12 +377,15 @@ const taps = {
   },
   miss: ({ value }) => toggleTag('miss', value),
   puttMiss: ({ value }) => toggleTag('puttMiss', value),
-  clubs: () => sheet('clubs'),
+  // played: the club of the shot just played (a re-tee, a shot played again, or a drive not tagged on the tee).
+  // Otherwise it's the club for the shot about to be played.
+  clubs: ({ played }) => sheet('clubs', { played: played === 'true' }),
   pickClub({ value }) {
+    const played = state.sheet?.played;
     state.sheet = null;
     if (!value) return;
     if (state.edit) state.edit.tags = { ...state.edit.tags, club: value };
-    else if (log.phaseOf(log.currentHole(state.draft)) === 'tee') state.club = value;
+    else if (!played) keep(log.chooseClub(state.draft, value));
     else if (log.currentHole(state.draft).shots.at(-1).club !== value) keep(log.tagLast(state.draft, 'club', value));
   },
   next: () => keep(log.next(state.draft)),
@@ -344,11 +396,13 @@ const taps = {
     const options = { upcoming: upcoming === 'true' };
     if (strokes) options.strokes = Number(strokes);
     if (again) options.again = true;
+    const swings = log.currentHole(state.draft).shots.length;
     keep(log.penalty(state.draft, type, options));
     state.sheet = null;
-    // A re-tee has a club of its own.
+    // A shot played again from the same spot is a swing of its own, logged before it's hit, so its club is asked now.
+    // Only when this penalty added it: a later penalty on that shot doesn't ask again.
     const hole = log.currentHole(state.draft);
-    if (hole.shots.length > 1 && hole.shots.at(-1).lie === 'tee' && hole.par >= 4) sheet('clubs');
+    if (hole.shots.length > swings && log.asksClub(hole.shots.at(-1), hole.par, state.settings.clubEveryShot)) sheet('clubs', { played: true });
   },
   conceding: () => sheet('conceding'),
   concede({ notplayed }) {
@@ -360,11 +414,16 @@ const taps = {
     keep(log.markUnknown(state.draft, Number(score)));
     state.sheet = null;
   },
+  // The round so far, from the score at the top of a hole. Leaving it goes back to the hole, just as it was.
+  soFar() {
+    if (log.showsSoFar(state.draft, state.settings)) go('soFar');
+  },
+  leaveSoFar: () => go('hole'),
   undo() {
-    const step = state.draft.undo.at(-1);
+    const words = log.undoWords(state.draft); // before undoing, while it still knows which hole is on the screen
     keep(log.undo(state.draft));
     go('hole');
-    say(`Undid the ${step.what}${step.number !== state.draft.at ? ` on hole ${step.number}` : ''}.`);
+    if (words) say(words);
   },
 
   // ---- a finished hole, and changing one
@@ -412,15 +471,15 @@ const taps = {
     if (!state.draft.baseVersion) return toHole(state.draft.at);
     taps.home();
   },
-  async saveRound() {
+  saveRound: once(async () => {
     const before = savedVersion(state.draft.id);
     const logged = log.toRound(state.draft);
     const round = { ...rated(before, logged), warnings: findWarnings(logged), version: (before?.version ?? 0) + 1, savedAt: new Date().toISOString() };
     scoreRound(round); // C6: throws instead of saving if strokes gained doesn't add up
     await keepRound(round, { finishesDraft: true });
-    go('round', { draft: null, openRound: round });
+    go('round', { draft: null, openRound: round, reveal: true });
     say('Saved.');
-  },
+  }),
   askDiscard: () => sheet('askDiscard'),
   async discard() {
     await keep({ ...state.draft, discarded: new Date().toISOString() });
@@ -468,6 +527,24 @@ const taps = {
   useUpdate: () => useUpdate(),
   startAgain: () => location.reload(),
 
+  // ---- the round card, through the share sheet: Save Image puts it in Photos
+  async shareCard() {
+    // Nearly always ready (readyCard), so nothing is waited for between the tap and the share sheet.
+    const ready = cardPicture?.key === cardKey() && cardPicture.file;
+    const file = ready || new File([await pictureOf(app.querySelector('.roundcard'))], `${state.openRound.id}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+      } catch (error) {
+        if (error.name !== 'AbortError') throw error; // closed without saving it
+      }
+      return;
+    }
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  },
+
   // ---- exporting
   exportAll: async () => exportFile(await store.load(), exportName()),
   exportRound: async () => exportFile(onlyRound(await store.load(), state.openRound.id), `${state.openRound.id}.json`, { all: false }),
@@ -507,7 +584,7 @@ function whereIAm() {
   });
 }
 
-async function setArchived(archived) {
+const setArchived = once(async (archived) => {
   const round = { ...state.openRound, archived, version: state.openRound.version + 1, savedAt: new Date().toISOString() };
   await keepRound(round, { finishesDraft: false });
   go('round', { openRound: round });
@@ -518,7 +595,7 @@ async function setArchived(archived) {
     state.draft = null;
   }
   say(archived ? 'Removed from your stats.' : 'Back in your stats.');
-}
+});
 
 function changeSettings(changes) {
   state.settings = { ...state.settings, ...changes };
@@ -550,7 +627,10 @@ async function importFile(file) {
   await load();
   const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? '' : 's'}`;
   const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.length, 'unfinished round')].filter(Boolean);
-  say(`${added.length ? `Brought in ${added.join(', ')}.` : 'Nothing new in that file.'}${found.clashes ? ` ${found.clashes} differed from what's here, so ${found.clashes === 1 ? 'it was' : 'they were'} left alone.` : ''}`);
+  const clashed = found.clashed.map((c) => (c.kind === 'course' ? `${c.course}, ${c.tees} tees` : `the round at ${c.course || 'a course with no name'} on ${prettyDate(c.date)}`));
+  const left = clashed.length ? ` Changed both here and on the Mac, so the file's changes to ${clashed.join('; ')} weren't brought in, and the copy here still counts.`
+    : found.clashes ? ` ${found.clashes} differed from what's here, so ${found.clashes === 1 ? 'it was' : 'they were'} left alone.` : '';
+  say(`${added.length ? `Brought in ${added.join(', ')}.` : 'Nothing new in that file.'}${left}`);
 }
 
 // ---------------------------------------------------------------- boxes that are typed in
@@ -567,16 +647,42 @@ const boxes = {
   foundSlope: (value) => { state.found.slope = value; },
   rating: (value) => { state.sheet.rating = value; },
   slope: (value) => { state.sheet.slope = value; },
+  // Like the pace: kept only once the box is left, so the +2 on the way to +2.1 is never saved by itself. A complaint
+  // waits for the box to be left too, but goes as soon as what's typed reads as an index.
   officialIndex(value) {
-    if (readIndex(value) !== undefined) return changeSettings({ officialIndex: value.trim() });
-    return undefined;
+    if (readIndex(value) !== undefined) state.indexProblem = '';
   },
   note: (value) => keep(log.setDetails(state.draft, { note: value })),
+  // Checked as it's typed, kept only once the box is left (see 'change' below), so a number on its way to another,
+  // like the 2 in 2.95, is never saved by itself.
   feetPerPace(value) {
-    const feet = Number(value);
-    if (feet >= 1 && feet <= 6) changeSettings({ feetPerPace: feet });
+    state.paceProblem = paceFits(value) ? '' : paceProblem();
   },
 };
+
+const PACE_RANGE = [1, 6];
+const paceFits = (value) => value.trim() !== '' && Number(value) >= PACE_RANGE[0] && Number(value) <= PACE_RANGE[1];
+const paceProblem = () => `Feet in one pace is between ${PACE_RANGE[0]} and ${PACE_RANGE[1]}, so it's still ${state.settings.feetPerPace}. Nothing was changed.`;
+
+const indexProblem = () => `An index is a number like +2.1 or 8.4${state.settings.officialIndex ? `, so it's still ${state.settings.officialIndex}` : ''}. Nothing was changed.`;
+
+function keepIndex(value) {
+  if (readIndex(value) === undefined) {
+    state.indexProblem = indexProblem();
+    return undefined;
+  }
+  state.indexProblem = '';
+  return changeSettings({ officialIndex: value.trim() });
+}
+
+function keepPace(value) {
+  if (!paceFits(value)) {
+    state.paceProblem = paceProblem();
+    return undefined;
+  }
+  state.paceProblem = '';
+  return changeSettings({ feetPerPace: Number(value) });
+}
 
 // ---------------------------------------------------------------- listening
 
@@ -623,6 +729,8 @@ app.addEventListener('keydown', (event) => {
 });
 
 app.addEventListener('change', (event) => {
+  if (event.target.dataset.in === 'feetPerPace') return attempt(() => keepPace(event.target.value));
+  if (event.target.dataset.in === 'officialIndex') return attempt(() => keepIndex(event.target.value));
   if (event.target.dataset.in !== 'import' || !event.target.files.length) return;
   const [file] = event.target.files;
   attempt(() => importFile(file));

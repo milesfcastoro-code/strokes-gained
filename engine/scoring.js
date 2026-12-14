@@ -3,13 +3,15 @@
 // A round is plain data:
 //
 //   round = {
-//     id, version, course, tees, date, roundType, wind, ground,   R27
+//     id, version, savedAt, course, tees, date, roundType, wind, ground,   R27
 //     holesPlanned: 18 or 9, startingHole, complete,
-//     puttUnit, feetPerPace, note, archived,
+//     puttUnit, feetPerPace, note, warnings, archived,
+//     rating, slope, ratedYards,   as the course was rated when the round was saved (R41)
+//     matchPlay, startedAt,        phone rounds only; startedAt is how a phone round is told apart (R31)
 //     holes: [hole, ...]
 //   }
 //   hole = {
-//     number, par, yards,
+//     number, par, yards, straight,   straight: the phone's "straight hole?" answer, for drive length
 //     outcome: 'holed' | 'conceded' | 'unknown' | null,   null: never finished (C5)
 //     shots: [shot, ...],          in the order played; empty for an unknown hole
 //     finish: { lie, distance },   conceded / picked up only: where the ball lay (R24)
@@ -22,7 +24,7 @@
 //     club, thick, miss, puttMiss  optional tags (R8)
 //   }
 
-import { expectedStrokes, inYards, LIES } from './expected.js';
+import { DEFAULT_LEVEL, expectedStrokes, inYards, LIES } from './expected.js';
 
 export const CATEGORIES = {
   offTheTee: 'Off the tee',
@@ -113,19 +115,19 @@ function strokesTaken(hole) {
  * so they stay out of all strokes gained (R23, C5).
  * Throws if a hole's data can't be scored; findProblems() in checks.js says why in plain words first.
  */
-export function scoreHole(hole) {
+export function scoreHole(hole, level = DEFAULT_LEVEL) {
   if (hole.outcome !== 'holed' && hole.outcome !== 'conceded') {
     return { number: hole.number, par: hole.par, yards: hole.yards, outcome: hole.outcome, score: holeScore(hole), counted: false, shots: [] };
   }
   assertScorable(hole);
 
   // E at the end of the hole: 0 when holed, the spot's baseline value when conceded (R3, R24).
-  const eFinish = hole.outcome === 'conceded' ? expectedStrokes(hole.finish.lie, hole.finish.distance) : 0;
+  const eFinish = hole.outcome === 'conceded' ? expectedStrokes(hole.finish.lie, hole.finish.distance, level) : 0;
 
   const shots = hole.shots.map((shot, i) => {
     const next = hole.shots[i + 1];
-    const eStart = expectedStrokes(shot.lie, shot.distance);
-    const eEnd = next ? expectedStrokes(next.lie, next.distance) : eFinish;
+    const eStart = expectedStrokes(shot.lie, shot.distance, level);
+    const eEnd = next ? expectedStrokes(next.lie, next.distance, level) : eFinish;
     const penalty = penaltyStrokes(shot);
     return {
       ...shot,
@@ -141,7 +143,7 @@ export function scoreHole(hole) {
   });
 
   const strokesGained = sum(shots, (s) => s.strokesGained);
-  const eTee = expectedStrokes(hole.shots[0].lie, hole.shots[0].distance);
+  const eTee = expectedStrokes(hole.shots[0].lie, hole.shots[0].distance, level);
   const strokes = strokesTaken(hole);
   const identityGap = strokesGained - (eTee - strokes - eFinish);
 
@@ -163,9 +165,9 @@ export function scoreHole(hole) {
   };
 }
 
-/** Score a whole round. Throws IdentityError if strokes gained doesn't add up, on any hole (C6) or overall (R39). */
-export function scoreRound(round) {
-  const holes = round.holes.map(scoreHole);
+/** Score a whole round against a level (the Tour if left out). Throws IdentityError if strokes gained doesn't add up, on any hole (C6) or overall (R39). */
+export function scoreRound(round, level = DEFAULT_LEVEL) {
+  const holes = round.holes.map((hole) => scoreHole(hole, level));
   for (const hole of holes) {
     if (hole.counted && !hole.identityHolds) {
       throw new IdentityError(`Strokes gained doesn't add up on hole ${hole.number} (off by ${Number(hole.identityGap.toPrecision(3))}).`);

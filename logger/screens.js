@@ -4,18 +4,21 @@
 import { CREDIT, lengthOf, STATES } from '../engine/find-course.js';
 import { courseHandicap, courseOfRound, FEWEST, handicap as workOut, indexText, readIndex, strokesText } from '../engine/handicap.js';
 import {
-  CATEGORIES, FEET_LIES, findProblems, findWarnings, holeNames, IdentityError, MISSES, PENALTIES, plannedHoles, recoveryReviewList,
-  scoreRound, whyNotEligible,
+  CATEGORIES, FEET_LIES, findProblems, findWarnings, holeNames, IdentityError, isEstimate, LEVELS, levelOf, MISSES, PENALTIES, plannedHoles,
+  recoveryReviewList, scoreRound, versus, whoIs, whyNotEligible,
 } from '../engine/index.js';
+import { openBook, perRound, roundStory } from '../engine/stats.js';
+import { roundCard, storyLine } from '../shared/draw.js';
 import * as icons from './icons.js';
 import { arrow } from './icons.js';
 import {
-  canHaveMiss, checksFor, currentHole, entrySpot, holesLeftOut, isFullSwing, isStarted, nextHoleNumber, phaseOf,
-  progress, runningScore, scoreIfHoled, scoreOf, spotFrom, strokesSoFar, toRound,
+  canHaveMiss, checksFor, currentHole, entryIsFullSwing, entrySpot, holesLeftOut, isFullSwing, isStarted, nextHoleNumber, phaseOf,
+  progress, runningScore, scoreIfHoled, scoreOf, showsSoFar, spotFrom, strokeJustPlayed, strokesSoFar, toRound,
 } from './round.js';
+import { courseId } from './courses.js';
 import { html } from './ui.js';
 import {
-  ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, PENALTY_NAMES, plural, prettyDate,
+  ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate,
   ROUND_TYPES, scoreName, spotName, toPar, WINDS,
 } from './words.js';
 
@@ -38,13 +41,25 @@ const button = (does, label, { kind = '', disabled = false, data = {} } = {}) =>
 const attributes = (data) => Object.entries(data).map(([key, value]) => html`data-${key}="${String(value)}" `);
 
 /** A row of choices where one is picked. */
-const choices = (does, options, picked, data = {}) => html`<div class="choices">${Object.entries(options).map(([value, label]) =>
+const choices = (does, options, picked, data = {}) => html`<div class="choices">${(Array.isArray(options) ? options : Object.entries(options)).map(([value, label]) =>
   html`<button data-do="${does}" data-value="${value}" ${attributes(data)} aria-pressed="${String(String(picked) === value)}">${label}</button>`)}</div>`;
 
 const bar = (title, { back = 'home', right = '' } = {}) => html`<header class="bar">
   ${back && html`<button class="plain" data-do="${back}" aria-label="Back">${icons.BACK}</button>`}<h1>${title}</h1>${right}</header>`;
 
 const heading = (title, small = '') => html`<h2>${title}${small && html`<small>${small}</small>`}</h2>`;
+
+// ---------------------------------------------------------------- the level strokes gained is measured against
+
+// A setting, never part of a round (SPEC.md section 12): any round can be seen against any level. The Tour until one is picked.
+const levelIn = (settings) => levelOf(settings?.level);
+// In order, the Tour first: a list, since an object would put the number-like keys first.
+const LEVEL_CHOICES = LEVELS.map((key) => [key, !isEstimate(key) ? "PGA Tour" : key === "0" ? "Scratch" : key]);
+/** Under a screen's title: "vs PGA Tour", "vs 10 handicap (estimate)". */
+const versusLine = (level) => html`<p class="versus">${versus(level)}</p>`;
+const againstWho = (level) => (isEstimate(level) ? `against ${whoIs(level)} (estimate)` : 'against the PGA Tour');
+const levelSection = (settings) => html`<section>${heading('Strokes gained against', 'Only a setting: rounds are saved the same either way')}<div class="levels">${choices('setSetting', LEVEL_CHOICES, levelIn(settings), { name: 'level' })}</div>
+  <p class="hint">Scratch to 20 are estimates, built from published averages for each handicap. The PGA Tour is the published table.</p></section>`;
 
 /** A score the way a card shows it: circled under par, squared over. */
 const mark = (score, par) => html`<b class="mark ${score === null ? '' : { '-2': 'eagle', '-1': 'birdie', 0: '', 1: 'bogey', 2: 'double' }[Math.max(-2, Math.min(2, score - par))]}">${score ?? '–'}</b>`;
@@ -53,22 +68,50 @@ const gained = (n) => html`<b class="sg ${gainClass(n)}">${gain(n)}</b>`;
 
 // ---------------------------------------------------------------- 1. home
 
-/** A green as a yardage book draws one: contours, and the pin. */
-const GREEN = html`<svg viewBox="0 0 374 168" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
-  <path class="fill" d="M178 94c-6-40 40-74 96-70s88 40 82 82-60 60-104 50-68-22-74-62z"/>
-  ${[[0, 1], [1, 0.8], [2, 0.6], [3, 0.4], [4, 0.22]].map(([i, size]) => html`<path transform="translate(${270 + i * 5} ${92 - i * 3}) scale(${size})" d="M-92 2c-6-40 40-74 96-70s88 40 82 82-60 60-104 50S-86 42-92 2z"/>`)}
-  <path class="pin" d="M290 82V26"/><path class="cloth" d="M291 26l30 9-30 10z"/></svg>`;
+// The last 10 full rounds, worked out by the engine (SPEC.md R29) once for each set of rounds, not on every tap.
+let tenOf = null;
+let tenAt = null;
+let ten = null;
+function lastTen(rounds, level) {
+  if (rounds !== tenOf || level !== tenAt) {
+    tenOf = rounds;
+    tenAt = level;
+    try {
+      ten = perRound(openBook(rounds, { level }));
+    } catch (error) {
+      ten = { error, rounds: 0 };
+    }
+  }
+  return ten;
+}
+
+/** A part of the game's strokes gained as a bar either side of a middle line, and the number. */
+function categoryBars(rows, note) {
+  const widest = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
+  return html`<section class="bars">${rows.map((r) => {
+    const width = (Math.abs(r.value) / widest) * 98;
+    return html`<div class="${r.key}"><p><i></i>${r.name}<small>${r.small}</small>${gained(r.value)}</p>
+      <svg viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path class="zero" d="M100 0V10"/><rect class="${gainClass(r.value)}" data-grow="${r.value < 0 ? 'left' : 'right'}" x="${(r.value < 0 ? 100 - width : 100).toFixed(1)}" y="1" width="${width.toFixed(1)}" height="8" rx="2"/></svg></div>`;
+  })}<p class="hint">${note}</p></section>`;
+}
 
 function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, offline }) {
   const open = drafts.filter((draft) => !draft.discarded);
   const recent = rounds.filter((round) => !round.archived).slice(0, 3);
+  const level = levelIn(s);
+  const form = lastTen(rounds, level);
   return { body: html`
-    <header class="brand art">${GREEN}<h1>Strokes<br>gained</h1></header>
+    <header class="band on-band home"><h1>Strokes gained</h1>${versusLine(level)}
+      ${form.rounds > 0 ? html`<p class="headline"><b class="sg" data-count="${form.total}" data-kind="gain">${gain(form.total)}</b><small>strokes gained a round, ${form.rounds === 1 ? 'your last full round' : `your last ${form.rounds} full rounds`}</small></p>`
+        : !form.error && html`<p class="headline"><small>Once you've saved a full 18-hole round, your strokes gained a round shows here.</small></p>`}</header>
+    ${form.error && alarm(form.error, 'Your saved rounds are safe and unchanged. Tell Claude.')}
     ${inBrowser && html`<section class="note">${heading('Put this on your home screen first')}<p>In Safari, tap Share, then Add to Home Screen, and open it from there. Rounds logged here in Safari won't show up in the app on your home screen.</p></section>`}
     ${offline?.update && html`<button class="row" data-do="useUpdate"><span class="grow"><b>Update ready</b><small>Tap to use it now, or it'll be used next time you open the app</small></span>${icons.GO}</button>`}
     ${open.map((draft) => resumeCard(draft))}
     ${button('newRound', 'Start a round', { kind: 'big primary' })}
-    ${recent.length ? html`<section>${heading('Latest rounds')}<div class="list">${recent.map(roundRow)}</div></section>`
+    ${form.rounds > 0 && html`<section>${heading('By part of the game', `Strokes gained a round, ${againstWho(level)}`)}
+      ${categoryBars(Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: form.byCategory[key], small: '' })), `From ${plural(form.rounds, 'full round')}.${form.rounds < 5 ? ' Early signs: a few rounds swing a lot.' : ''}`)}</section>`}
+    ${recent.length ? html`<section>${heading('Latest rounds')}<div class="list">${recent.map((r) => roundRow(r, level))}</div></section>`
       : html`<p class="empty">No rounds yet. Your first one will show up here once it's saved.</p>`}
     <nav class="list">
       ${navRow('rounds', 'Rounds', rounds.length ? plural(rounds.length, 'round') : 'None yet')}
@@ -91,8 +134,8 @@ function resumeCard(draft) {
     ${!editing && html`<span class="badge">${draft.at}</span>`}${icons.GO}</button>`;
 }
 
-function roundRow(round) {
-  const result = tryScore(round).result;
+function roundRow(round, level) {
+  const result = tryScore(round, level).result;
   return html`<button class="row" data-do="openRound" data-id="${round.id}">
     <span class="grow"><b>${round.course || 'Round'}</b><small>${prettyDate(round.date)}${round.tees && `, ${round.tees}`}${round.holesPlanned !== 18 && `, ${round.holesPlanned} holes`}</small></span>
     ${result && html`<span class="figure"><b>${result.score}</b><small>${toPar(result.score - result.par)}</small></span>
@@ -101,7 +144,7 @@ function roundRow(round) {
 
 // ---------------------------------------------------------------- 2. round setup
 
-function setup({ setup: s, courses }) {
+function setup({ setup: s, courses, settings }) {
   const ready = s.course.trim() !== '';
   return { body: html`
     ${bar(s.editing ? 'Round details' : 'New round', { back: s.editing ? 'leaveSetup' : 'home' })}
@@ -122,6 +165,7 @@ function setup({ setup: s, courses }) {
       <button data-do="pickStart" aria-pressed="${String(![1, 10].includes(s.startingHole))}">${[1, 10].includes(s.startingHole) ? 'Other' : s.startingHole}</button></div></section>
     <section>${heading('Format')}${choices('setupSet', { false: 'Stroke play', true: 'Match play' }, s.matchPlay, { name: 'matchPlay' })}</section>
     <section><label>Date<input type="date" data-in="date" value="${s.date}"></label></section>
+    ${levelSection(settings)}
     <footer class="dock">${s.editing ? button('saveSetup', 'Done', { kind: 'big primary', disabled: !ready })
       : button('startRound', ready ? `Start on hole ${s.startingHole}` : 'Pick a course', { kind: 'big primary', disabled: !ready })}</footer>` };
 }
@@ -179,7 +223,7 @@ function handicapLine(rounds, courses, s) {
   return index === null ? `${plural(FEWEST - scores, 'more round')} to go` : `${indexText(index)} estimated`;
 }
 
-function handicap({ rounds: all, courses, settings: s }) {
+function handicap({ rounds: all, courses, settings: s, indexProblem }) {
   const official = officialIndex(s);
   const { index, counts, scores, rows } = workOut(all, courses, { official });
   const known = official ?? index;
@@ -191,7 +235,7 @@ function handicap({ rounds: all, courses, settings: s }) {
       ${official !== null && html`<div><p class="big">${indexText(official)}</p><small>official</small></div>`}</section>
     ${counts && html`<p class="hint">${counts.use === 1 ? 'Your best round' : `The best ${counts.use}`} of your last ${Math.min(scores, 20)}${counts.adjust ? `, less ${-counts.adjust} while there are only a few` : ''}.</p>`}
     ${unrated && html`<section class="note warn"><p>Some rounds can't count until their course has a rating and slope. Add them on the course's page.</p></section>`}
-    <section>${heading('Your official index', 'From GHIN, like +2.1')}<input data-in="officialIndex" value="${s.officialIndex}" aria-label="Official index" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="5"><p class="hint">Stays on this phone.</p></section>
+    <section>${heading('Your official index', 'From GHIN, like +2.1')}<input data-in="officialIndex" value="${s.officialIndex}" aria-label="Official index" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="5">${indexProblem && html`<p class="alert" role="alert">${indexProblem}</p>`}<p class="hint">Stays on this phone.</p></section>
     ${known !== null && rated.length > 0 && html`<section>${heading('Strokes you get', 'A plus means you give them')}<div class="list">${rated.map((c) => html`<div class="row"><span class="grow"><b>${c.course}</b><small>${c.tees && `${c.tees} tees`}</small></span><span class="figure"><b>${strokesText(courseHandicap(known, { ...c, par: c.holes.reduce((t, h) => t + h.par, 0) }))}</b></span></div>`)}</div></section>`}
     <section>${heading('Round by round', rows.length ? 'The filled ones count' : '')}${rows.length ? html`<div class="list">${rows.map((r) => html`<button class="row" data-do="openRound" data-id="${r.round.id}"><span class="grow"><b>${r.round.course || 'Round'}</b>
       <small>${prettyDate(r.round.date)}${r.score !== null && `, ${r.score}`}</small>${r.why ? html`<small>Doesn't count because ${r.why}</small>` : r.yardsOff !== null && html`<small>Played ${Math.abs(r.yardsOff)} yards ${r.yardsOff < 0 ? 'shorter' : 'longer'} than it's rated, so this looks a little ${r.yardsOff < 0 ? 'better' : 'worse'} than it was</small>`}</span>
@@ -206,13 +250,19 @@ function hole(state) {
   return { setup: newHole, tee, play, done }[phaseOf(currentHole(state.draft))](state);
 }
 
-function holeHeader(draft) {
+function holeHeader(draft, settings) {
   const h = currentHole(draft);
   const score = runningScore(draft);
+  const soFar = showsSoFar(draft, settings);
+  // Match play: until a hole has a score, a conceded hole is all there is, so a dash stands in for the score (Miles).
+  const onlyConceded = !score.holes && soFar && plannedHoles(draft).some((n) => draft.holes[n]?.outcome === 'conceded');
+  const figure = html`<b>${onlyConceded ? '–' : toPar(score.toPar)}</b><small>thru ${score.holes}</small>`;
   return html`<header class="hole">
     <button class="spot" data-do="card" aria-label="Hole ${h.number}. Open the card"><span class="badge">${h.number}</span>
     <span><b>${h.par ? `Par ${h.par}` : 'New hole'}</b><small>${h.yards ? `${h.yards} yards` : 'Not saved yet'}</small></span></button>
-    ${score.holes > 0 && html`<span class="figure"><b>${toPar(score.toPar)}</b><small>thru ${score.holes}</small></span>`}
+    ${(score.holes > 0 || onlyConceded) && (soFar
+    ? html`<button class="figure" data-do="soFar" aria-label="${onlyConceded ? 'No score yet' : `${toPar(score.toPar)} thru ${score.holes}`}. Open the round so far">${figure}</button>`
+    : html`<span class="figure">${figure}</span>`)}
   </header>${h.par && strip(h)}`;
 }
 
@@ -231,10 +281,10 @@ const tools = (draft, ...extra) => html`<div class="tools">
   <button data-do="undo" ${!draft.undo.length && html`disabled`}>${icons.UNDO}<span>Undo</span></button>${extra}
   <button data-do="menu">${icons.MORE}<span>More</span></button></div>`;
 
-function newHole({ draft, newHole: typed }) {
+function newHole({ draft, newHole: typed, settings }) {
   const ready = typed.par && Number(typed.yards) > 0;
   return { kind: 'fixed', body: html`
-    ${holeHeader(draft)}
+    ${holeHeader(draft, settings)}
     <p class="ask"><b>First time on this hole</b><small>Saved for next time</small></p>
     <div class="block"><h2>Par</h2>${choices('newHoleSet', { 3: '3', 4: '4', 5: '5' }, typed.par, { name: 'par' })}</div>
     <div class="block">${typed.par === 3 ? '' : html`<h2>Straight hole?</h2>${choices('newHoleSet', { true: 'Straight', false: 'Dogleg' }, typed.straight, { name: 'straight' })}`}</div>
@@ -244,10 +294,11 @@ function newHole({ draft, newHole: typed }) {
     ${tools(draft)}` };
 }
 
-function tee({ draft, club, settings }) {
+function tee({ draft, settings }) {
   const h = currentHole(draft);
+  const club = draft.entry.club ?? '';
   return { kind: 'fixed tee', body: html`
-    ${holeHeader(draft)}
+    ${holeHeader(draft, settings)}
     <button class="teebox art" data-do="changeHole">${holeArt(h)}<span><b>${h.yards}</b>yards<small>Tap if the tee<br>has moved</small></span></button>
     ${h.par >= 4 && h.straight === null && html`<div class="block"><h2>Is it a straight hole?</h2>${choices('setStraight', { true: 'Straight', false: 'Dogleg' }, null)}</div>`}
     ${h.par >= 4 || settings.clubEveryShot ? html`<div class="block"><h2>Club <small>if you like</small></h2>
@@ -274,6 +325,10 @@ function holeArt({ par, straight }) {
     <path class="pin" d="M${x} ${y}V${y - 44}"/><path class="cloth" d="M${x + 1} ${y - 44}l22 7-22 8z"/></svg>`;
 }
 
+/**
+ * 4. Where is it now? The miss pad is about the shot just played; the club, under the distance, is for the shot about
+ * to be played from there, and is saved on that shot (Miles, 13 December 2026).
+ */
 function play({ draft, settings }) {
   const h = currentHole(draft);
   const shot = h.shots.at(-1);
@@ -281,16 +336,20 @@ function play({ draft, settings }) {
   const ready = Boolean(entrySpot(draft));
   const dropping = shot.penalty && shot.penalty.type !== 'other';
   const full = isFullSwing(shot, h.par);
-  const tag = full ? missPad(shot.miss) : shot.lie === 'green' ? puttPad(shot.puttMiss) : '';
-  const asksClub = full && (settings.clubEveryShot || (shot.lie === 'tee' && h.par >= 4 && !shot.club));
+  const tag = full ? missPad(shot.miss, 'Last shot') : shot.lie === 'green' ? puttPad(shot.puttMiss) : '';
+  // With the setting off, a drive not tagged on the tee can still be, labelled as the tee shot's (Miles's choice).
+  const teeClub = !settings.clubEveryShot && full && shot.lie === 'tee' && h.par >= 4 && !shot.club;
+  // The space is kept while the distance is typed, so the number doesn't jump when the button comes in.
+  const hitting = settings.clubEveryShot && html`<div class="hitting">${entryIsFullSwing(draft)
+    ? html`<button class="chip" data-do="clubs">Hitting: ${entry.club ? capital(entry.club) : 'club?'}</button>` : html`<span class="chip-space"></span>`}</div>`;
   return { kind: 'fixed', body: html`
-    ${holeHeader(draft)}
+    ${holeHeader(draft, settings)}
     <p class="ask ${dropping || h.nextPenalty ? 'pending' : ''}"><b><i>Shot ${strokesSoFar(h) + 1}</i> ${dropping ? 'Where did you drop?' : 'Where is it now?'}</b>
       ${dropping || h.nextPenalty ? html`<small>+${(h.nextPenalty ?? shot.penalty).strokes} ${h.nextPenalty ? 'on this shot' : 'penalty'}</small>`
-        : asksClub ? html`<button class="chip" data-do="clubs">${shot.club ? capital(shot.club) : 'Club?'}</button>`
+        : teeClub ? html`<button class="chip" data-do="clubs" data-played="true">Tee shot: club?</button>`
           : html`<small>From ${shot.lie === 'tee' ? 'the tee' : `${spotName(shot).toLowerCase()}, ${distanceOf(shot).split(',')[0]}`}</small>`}</p>
     ${lieButtons(entry)}
-    <div class="middle ${tag ? '' : 'alone'}">${spotReadout(entry, draft)}${tag}</div>
+    <div class="middle ${tag ? '' : 'alone'}"><div class="spot-side">${spotReadout(entry, draft)}${hitting}</div>${tag}</div>
     ${keypad(entry)}
     <div class="acts"><button class="holed" data-do="holed" ${dropping && !ready && html`disabled`}>${icons.FLAG}<span>Holed<small>for ${scoreIfHoled(draft)}</small></span></button>
       ${button('next', ready ? 'Next' : !entry.lie ? 'Pick the lie' : 'How far?', { kind: 'go', disabled: !ready })}</div>
@@ -325,22 +384,24 @@ function keypad(entry) {
 
 const PAD_ORDER = ['long left', 'long', 'long right', 'left', 'on target', 'right', 'short left', 'short', 'short right'];
 
-function missPad(picked) {
-  return html`<div class="tag"><p>${picked ? capital(picked) : 'Miss?'}</p><div class="nine">${PAD_ORDER.filter((d) => MISSES.includes(d)).map((direction) =>
+/** The nine ways to miss. which names the shot it's about, where the screen also asks about another one. */
+function missPad(picked, which = '') {
+  const words = which ? `${which}: ${picked || 'miss?'}` : picked ? capital(picked) : 'Miss?';
+  return html`<div class="tag"><p>${words}</p><div class="nine">${PAD_ORDER.filter((d) => MISSES.includes(d)).map((direction) =>
     html`<button data-do="miss" data-value="${direction}" aria-pressed="${String(picked === direction)}" aria-label="${capital(direction)}">${arrow(direction)}</button>`)}</div></div>`;
 }
 
 const puttPad = (picked) => html`<div class="tag"><p>Missed putt?</p><div class="two">${['short', 'long'].map((way) =>
   html`<button data-do="puttMiss" data-value="${way}" aria-pressed="${String(picked === way)}">${capital(way)}</button>`)}</div></div>`;
 
-function done({ draft }) {
+function done({ draft, settings }) {
   const h = currentHole(draft);
   const score = scoreOf(h);
   const next = nextHoleNumber(draft);
   const editing = draft.baseVersion > 0;
   const checks = h.outcome === 'unknown' ? [] : checksFor(draft, h.number);
   return { body: html`
-    ${holeHeader(draft)}
+    ${holeHeader(draft, settings)}
     <section class="finish">${score === null ? html`<p class="big">Conceded</p><small>No score on this hole</small>`
       : html`<p class="big">${mark(score, h.par)}</p><p><b>${h.outcome === 'unknown' ? 'Unknown hole' : scoreName(score, h.par)}</b>${h.outcome === 'unknown' && html`<small>Counts on your card, not in strokes gained</small>`}</p>`}</section>
     ${checks.length > 0 && html`<section class="note warn">${heading('Worth a second look')}${checks.map((c) => html`<p>${c.message}</p>`)}</section>`}
@@ -413,10 +474,10 @@ function review({ draft, asked }) {
 
 const alarm = (error, more) => html`<section class="note bad" role="alert">${heading(error instanceof IdentityError ? "Stop: strokes gained doesn't add up" : "Stop: this can't be scored")}<p>${error.message}</p><p>${more}</p></section>`;
 
-/** A round's strokes gained, or the error if there isn't any because it doesn't add up (C6). */
-function tryScore(round) {
+/** A round's strokes gained against a level, or the error if there isn't any because it doesn't add up (C6). */
+function tryScore(round, level) {
   try {
-    return { result: scoreRound(round) };
+    return { result: scoreRound(round, level) };
   } catch (error) {
     return { error };
   }
@@ -442,20 +503,23 @@ function scorecard(draft, tappable) {
 
 // ---------------------------------------------------------------- a saved round
 
-function round({ openRound: saved }) {
-  const { result, error } = tryScore(saved);
-  const header = bar(saved.course || 'Round', { back: 'rounds' });
-  if (error) return { body: html`${header}${alarm(error, 'Your saved round is safe and unchanged. Tell Claude.')}` };
-  const categories = Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, ...result.byCategory[key] }));
-  const widest = Math.max(1, ...categories.map((c) => Math.abs(c.strokesGained)));
+/** The green band at the top of a screen: back and the title, which stay put, then what the screen is about. */
+const band = (title, back, body) => html`<header class="bar band-bar on-band"><button class="plain" data-do="${back}" aria-label="Back">${icons.BACK}</button><h1>${title}</h1></header><section class="band on-band">${body}</section>`;
+
+function round({ openRound: saved, settings }) {
+  const level = levelIn(settings);
+  const { result, error } = tryScore(saved, level);
+  if (error) return { body: html`${bar(saved.course || 'Round', { back: 'rounds' })}${alarm(error, 'Your saved round is safe and unchanged. Tell Claude.')}` };
+  const story = roundStory({ result });
+  const rows = Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: result.byCategory[key].strokesGained, small: plural(result.byCategory[key].shots, 'shot') }));
   return { body: html`
-    ${header}
-    <section class="hero"><div><p class="big">${gained(result.strokesGained)}</p><small>strokes gained on the Tour average</small></div>
-      <div><p class="big">${result.score}</p><small>${toPar(result.score - result.par)}, ${prettyDate(saved.date)}</small></div></section>
+    ${band(saved.course || 'Round', 'rounds', html`<div class="headline split"><p><b class="sg" data-count="${result.strokesGained}" data-kind="gain">${gain(result.strokesGained)}</b><small>${isEstimate(level) ? `strokes gained on ${whoIs(level)}'s average (estimate)` : 'strokes gained on the Tour average'}</small></p>
+      <p><b>${result.score}</b><small>${toPar(result.score - result.par)}, ${prettyDate(saved.date)}</small></p></div>`)}
     <p class="hint">${standing(saved, result)}</p>
-    <section class="bars">${categories.map((c) => html`<div class="${c.key}"><p><i></i>${c.name}<small>${plural(c.shots, 'shot')}</small>${gained(c.strokesGained)}</p>
-      <svg viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path class="zero" d="M100 0V10"/><rect class="${gainClass(c.strokesGained)}" x="${(c.strokesGained < 0 ? 100 - (Math.abs(c.strokesGained) / widest) * 98 : 100).toFixed(1)}" y="1" width="${((Math.abs(c.strokesGained) / widest) * 98).toFixed(1)}" height="8" rx="2"/></svg></div>`)}
-      <p class="hint">Left of the line is strokes lost, right is gained. One round is a small sample.</p></section>
+    ${categoryBars(rows, 'Left of the line is strokes lost, right is gained. One round is a small sample.')}
+    ${story.length > 0 && html`<section class="story">${heading('Round story', 'Strokes gained building up hole by hole')}<div class="plot">${storyLine(story)}</div></section>
+    <section class="picture"><div class="thumb">${roundCard({ round: saved, result, story, categories: Object.entries(CATEGORIES), date: longDate(saved.date), level })}</div>
+      <div class="grow"><b>Round card</b><small>One picture of the round, to save or send</small>${button('shareCard', html`${icons.SHARE}<span>Save image</span>`, { kind: 'big' })}</div></section>`}
     ${saved.note && html`<section class="note"><p>${saved.note}</p></section>`}
     <section>${heading('Hole by hole', 'Tap one to see its shots')}<div class="list">${result.holes.map((h) => holeDetail(h))}</div></section>
     <section class="list">
@@ -472,6 +536,33 @@ function standing(saved, result) {
   return `Its shots count in your stats, but it's left out of per-round totals and averages because ${whyNotEligible(saved).join(' and ')}.`;
 }
 
+// ---------------------------------------------------------------- the round so far
+
+/**
+ * A saved round's screen, over the holes finished so far, opened from the score at the top of a hole (Miles,
+ * 13 December 2026). Every number is the engine's (R4). A hole not finished yet shows only its number and par.
+ */
+function soFar({ draft, courses, settings }) {
+  const level = levelIn(settings);
+  const { result, error } = tryScore(toRound(draft), level);
+  if (error) return { body: html`${bar('Round so far', { back: 'leaveSoFar' })}${alarm(error, 'What you logged is kept. Tell Claude.')}` };
+  const story = roundStory({ result });
+  const rows = Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: result.byCategory[key].strokesGained, small: plural(result.byCategory[key].shots, 'shot') }));
+  const usual = courses.find((c) => c.id === courseId(draft.course, draft.tees));
+  const parOf = (n) => draft.holes[n]?.par ?? usual?.holes.find((h) => h.number === n)?.par;
+  return { kind: 'scroll so-far', body: html`
+    ${band(draft.course || 'Round so far', 'leaveSoFar', html`<div class="headline ${result.holesWithScore > 0 && 'split'}"><p><b class="sg">${gain(result.strokesGained)}</b><small>strokes gained so far, ${versus(level)}</small></p>
+      ${result.holesWithScore > 0 && html`<p><b>${result.score}</b><small>${toPar(result.score - result.par)} thru ${result.holesWithScore}</small></p>`}</div>`)}
+    ${categoryBars(rows, 'Left of the line is strokes lost, right is gained. Finished holes only.')}
+    ${story.length > 0 && html`<section class="story">${heading('Round story', 'Strokes gained building up hole by hole')}<div class="plot">${storyLine(story)}</div></section>`}
+    <section>${heading('Hole by hole', 'Tap one to see its shots')}<div class="list">${plannedHoles(draft).map((n) => {
+      const h = result.holes.find((hole) => hole.number === n);
+      return h?.outcome ? holeDetail(h) : notFinished(n, parOf(n));
+    })}</div></section>` };
+}
+
+const notFinished = (n, par) => html`<div class="row flat not-yet"><span class="badge small">${n}</span><span class="grow">${par && html`<small>Par ${par}</small>`}</span></div>`;
+
 function holeDetail(h) {
   const summary = html`<span class="badge small">${h.number}</span><span class="grow"><small>Par ${h.par}</small></span>${mark(h.score, h.par)}`;
   if (!h.counted) return html`<div class="row flat">${summary}<small class="left-out">${h.outcome === 'unknown' ? 'Unknown' : 'Not finished'}</small></div>`;
@@ -482,14 +573,15 @@ function holeDetail(h) {
 
 // ---------------------------------------------------------------- rounds, courses and settings
 
-function rounds({ rounds: all, drafts }) {
+function rounds({ rounds: all, drafts, settings }) {
+  const level = levelIn(settings);
   const kept = all.filter((r) => !r.archived);
   const removed = all.filter((r) => r.archived);
   const discarded = drafts.filter((d) => d.discarded && d.baseVersion === 0 && Object.values(d.holes).some(isStarted));
   return { body: html`
-    ${bar('Rounds')}
-    ${kept.length ? html`<div class="list">${kept.map(roundRow)}</div>` : html`<p class="empty">${removed.length ? 'No rounds in your stats.' : "No rounds yet. Once you've saved one, it'll be here to look at, change or export."}</p>`}
-    ${removed.length > 0 && html`<section>${heading('Removed from your stats')}<div class="list">${removed.map(roundRow)}</div></section>`}
+    ${bar('Rounds')}${versusLine(level)}
+    ${kept.length ? html`<div class="list">${kept.map((r) => roundRow(r, level))}</div>` : html`<p class="empty">${removed.length ? 'No rounds in your stats.' : "No rounds yet. Once you've saved one, it'll be here to look at, change or export."}</p>`}
+    ${removed.length > 0 && html`<section>${heading('Removed from your stats')}<div class="list">${removed.map((r) => roundRow(r, level))}</div></section>`}
     ${discarded.length > 0 && html`<section>${heading('Thrown away unfinished', 'Tap one to get it back')}<div class="list">${discarded.map((d) => html`<button class="row" data-do="restoreDraft" data-id="${d.id}"><span class="grow"><b>${d.course || 'Round'}</b><small>${prettyDate(d.date)}</small></span>${icons.GO}</button>`)}</div></section>`}` };
 }
 
@@ -513,13 +605,17 @@ function course({ openCourse }) {
       <small>${[h.par && `Par ${h.par}`, h.straight === true && 'straight', h.straight === false && 'dogleg'].filter(Boolean).join(', ')}</small>${icons.GO}</button>`)}</div>` };
 }
 
-function settings({ settings: s, offline }) {
+function settings({ settings: s, offline, paceProblem }) {
   return { body: html`
     ${bar('Settings')}
     <section>${heading('Your pace')}<div class="row flat"><span class="grow"><label>Feet in one pace<input data-in="feetPerPace" inputmode="decimal" value="${s.feetPerPace}" maxlength="5" enterkeyhint="done"></label></span></div>
+      ${paceProblem && html`<p class="alert" role="alert">${paceProblem}</p>`}
       <p class="hint">To measure it, walk 10 normal paces, measure the whole distance in feet, and divide by 10. A change counts from your next round, and never changes rounds you've played.</p></section>
     <section>${heading('Club on every full swing')}${choices('setSetting', { false: 'Off', true: 'On' }, s.clubEveryShot, { name: 'clubEveryShot' })}
       <p class="hint">Asks which club you hit on every full swing, not just drives. You can always skip it.</p></section>
+    <section>${heading('Strokes gained during a round')}${choices('setSetting', { false: 'Off', true: 'On' }, s.sgDuringRound, { name: 'sgDuringRound' })}
+      <p class="hint">Tap the score at the top of a hole to see your round so far. Always hidden on tournament rounds: the Rules of Golf don't allow working out stats from a competition round while you play it.</p></section>
+    ${levelSection(s)}
     <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
       <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div></section>
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
@@ -547,10 +643,12 @@ const SHEETS = {
     const shot = h.shots.at(-1);
     const strokes = (n) => `+${n}`;
     const here = distanceOf(shot).split(',')[0];
+    // Strokes, penalties included, as the top of the screen counts them: after an OB re-tee the re-tee is shot 3.
+    const n = strokeJustPlayed(h);
     if (shot.penalty) {
-      return html`${sheetTitle('Penalty', `Shot ${h.shots.length} already has one`)}<p>Log where you played from next before adding another, or undo the one it has.</p>${button('closeSheet', 'All right', { kind: 'big' })}`;
+      return html`${sheetTitle('Penalty', `Shot ${n} already has one`)}<p>Log where you played from next before adding another, or undo the one it has.</p>${button('closeSheet', 'All right', { kind: 'big' })}`;
     }
-    return html`${sheetTitle('Penalty', `On shot ${h.shots.length}, from ${shot.lie === 'tee' ? 'the tee' : `${spotName(shot).toLowerCase()}, ${here}`}`)}
+    return html`${sheetTitle('Penalty', `On shot ${n}, from ${shot.lie === 'tee' ? 'the tee' : `${spotName(shot).toLowerCase()}, ${here}`}`)}
       <div class="options">${option('penalty', 'Water or unplayable, dropping', `${strokes(1)}. Then say where you dropped.`, { type: 'water' })}
       ${option('penalty', 'Water or unplayable, same spot again', `${strokes(1)}. Playing again from ${here}.`, { type: 'water', again: true })}
       ${option('penalty', 'OB or lost, same spot again', `${strokes(1)}, so your score goes up two. Playing again from ${here}.`, { type: 'ob' })}
@@ -558,11 +656,12 @@ const SHEETS = {
       ${option('otherPenalty', 'Something else', 'Ball moved, wrong ball and so on', {})}</div>`;
   },
   otherPenalty: ({ draft }) => {
-    const n = currentHole(draft).shots.length;
+    const h = currentHole(draft);
+    // Strokes, as the top of the screen counts them, so "the one coming up" has the same number there and here.
     return html`${sheetTitle('Other penalty')}
       ${[1, 2].map((strokes) => html`<div class="pair">
-        ${option('penalty', `+${strokes} on shot ${n}`, 'The one just played', { type: 'other', strokes })}
-        ${option('penalty', `+${strokes} on shot ${n + 1}`, 'The one coming up', { type: 'other', strokes, upcoming: true })}</div>`)}`;
+        ${option('penalty', `+${strokes} on shot ${strokeJustPlayed(h)}`, 'The one just played', { type: 'other', strokes })}
+        ${option('penalty', `+${strokes} on shot ${strokesSoFar(h) + 1}`, 'The one coming up', { type: 'other', strokes, upcoming: true })}</div>`)}`;
   },
   editPenalty: ({ edit }) => {
     const picked = edit.tags.penalty ? `${edit.tags.penalty.type}-${edit.tags.penalty.strokes}` : 'none';
@@ -596,10 +695,19 @@ const SHEETS = {
       <div class="options">${!first && option('concede', `Where I last logged it: ${spotName(shot).toLowerCase()}, ${distanceOf(shot)}`, "I didn't play that one", { notplayed: true })}
       ${option('closeSheet', first ? 'Log where it lay first' : 'Somewhere else', 'Pick the lie and distance, then tap Conceded again')}</div>`;
   },
-  clubs: ({ settings: s, edit, draft }) => {
-    const lie = edit ? edit.entry.lie : currentHole(draft).shots.at(-1)?.lie ?? 'tee';
+  clubs: ({ settings: s, edit, draft, sheet: { played } }) => {
     const list = s.clubEveryShot ? ALL_CLUBS : Object.keys(CLUB_NAMES);
-    return html`${sheetTitle(lie === 'tee' ? 'Club off the tee' : 'Which club?')}<div class="grid ${list.length > 3 ? '' : 'three'}">${list.map((club) => html`<button data-do="pickClub" data-value="${club}">${capital(club)}</button>`)}</div>
+    const h = currentHole(draft);
+    let title;
+    if (edit) title = edit.entry.lie === 'tee' ? 'Club off the tee' : 'Which club?';
+    else if (phaseOf(h) === 'tee') title = 'Club off the tee';
+    // The shot just played: a re-tee or a shot played again after a penalty, or a drive not tagged on the tee.
+    else if (played) title = h.shots.at(-1).lie === 'tee' ? sheetTitle('Club off the tee', `Shot ${strokeJustPlayed(h)}`) : sheetTitle('Club for the shot played again', `Shot ${strokeJustPlayed(h)}`);
+    else {
+      const from = entrySpot(draft);
+      title = sheetTitle('Club for this shot', `Shot ${strokesSoFar(h) + 1}, from ${spotName(from).toLowerCase()}, ${distanceOf(from).split(',')[0]}`);
+    }
+    return html`${typeof title === 'string' ? sheetTitle(title) : title}<div class="grid ${list.length > 3 ? '' : 'three'}">${list.map((club) => html`<button data-do="pickClub" data-value="${club}">${capital(club)}</button>`)}</div>
       ${button('pickClub', 'Skip it', { kind: 'big' })}`;
   },
   changeHole: ({ sheet }) => html`${sheetTitle(`Hole ${sheet.number}`, sheet.course || sheet.found ? 'Saved for this course' : 'Just for this round')}
@@ -615,4 +723,4 @@ const SHEETS = {
   askRemove: () => html`${sheetTitle('Remove it from your stats?', 'It stays saved, and you can put it back.')}${button('removeRound', 'Remove it', { kind: 'big danger' })}${button('closeSheet', 'Keep it', { kind: 'big' })}`,
 };
 
-const SCREENS = { home, setup, find, found, handicap, hole, review, round, rounds, courses, course, settings, elsewhere, cantOpen };
+const SCREENS = { home, setup, find, found, handicap, hole, soFar, review, round, rounds, courses, course, settings, elsewhere, cantOpen };

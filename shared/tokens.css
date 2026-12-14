@@ -1,0 +1,146 @@
+/* The one set of colours, type and timings for the phone, the desktop and the paper page (DESIGN.md section 4).
+   Change a colour here and it changes everywhere. The desktop also has a dark mode, the block at the end; only the
+   desktop ever switches it on, so the phone and the paper page are always light. tests/contrast.test.js checks every word colour against the surfaces
+   it's used on; run the dataviz skill's palette checker on any palette that changes, and note the result in PROGRESS.md. */
+
+:root {
+  /* Words. ink-2 reaches 7:1 on every light surface below, so it can be read on the course. */
+  --ink: #0f1713;
+  --ink-2: #424d46;
+  /* Marks only, never words: chevrons, radio rings, empty chart slots, the dotted rest of a hole. 3:1 or more. */
+  --ink-3: #737f77;
+
+  /* Surfaces. */
+  --paper: #f5f6f2;
+  --page: #f4f5f4;        /* the desktop's page under the band, with its panels on it */
+  --card: #ffffff;
+  --well: #e9ece6;
+  --wash: #f0f2ed;
+  --line: #dfe5dd;
+  --line-strong: #c6cec8;
+  /* The desktop's panels: a thin outline, and the strip their title sits in. */
+  --panel-line: #e2e6e3;
+  --panel-head: #fafbfa;
+  --panel-shadow: 0 1px 2px rgb(13 18 16 / .04);
+
+  /* The deep green: main buttons, and the band across the top of the desktop and two phone screens. */
+  --go: #0c4d35;
+  --go-hover: #0f5d41;
+  --go-soft: #e3efe7;
+  --band: #0b3628;
+  --on-band: #ffffff;
+  --on-band-2: #cfe3d8;
+  --band-line: rgb(255 255 255 / .2);
+  --band-edge: transparent;
+  --tab-strip: rgb(0 0 0 / .16);  /* the desktop's row of tabs, a shade darker than the band */
+  --mark-tile: #ffffff;           /* the little flag beside "Strokes gained" */
+  --mark-flag: #0b3628;
+
+  /* Gained and lost. Marks (bars, dots) take the first pair, words and numbers the -ink pair, and the band has its own
+     pair for marks, checked against the band. Every gained or lost number also carries its + or − sign. */
+  --gained: #38a169;
+  --lost: #9b2c2c;
+  --gained-ink: #0f6b35;
+  --lost-ink: #922828;
+  --gained-ink-sun: #0c6230;  /* gained numbers on the phone's round so far, read on the course: 7.49:1 on white, where -ink is 6.61 */
+  --band-gained: #96e4b6;
+  --band-lost: #f27b6b;
+
+  /* The four parts of the game. Identity only: a dot or an edge beside the name, or the line of a chart about one part. */
+  --off-the-tee: #1f6fd6;
+  --approach: #d07a00;
+  --around: #b0307f;
+  --putting: #0aa58a;
+
+  /* Lies on the phone: the picked button (white words on it reach 7:1), and its tint when it isn't picked. */
+  --lie-tee: #234a86;
+  --lie-fairway: #146703;
+  --lie-rough: #1d5130;
+  --lie-sand: #7a5000;
+  --lie-recovery: #6b3f22;
+  --lie-fringe: #426100;
+  --lie-green: #00664a;
+  --tint-tee: #d7e3f6;
+  --tint-fairway: #d9efcd;
+  --tint-rough: #c3dcc9;
+  --tint-sand: #f7e5b4;
+  --tint-recovery: #e9d8c9;
+  --tint-fringe: #e5efbd;
+  --tint-green: #bfe8d6;
+  --flag: #d63a2f;
+
+  /* Messages. */
+  --warn: #fff3d1;
+  --warn-line: #ecd590;
+  --warn-ink: #7a5200;
+  --bad: #fde9e6;
+  --bad-line: #f0bdb7;
+
+  /* Type, all built into every Mac and iPhone, so nothing is downloaded. Words in the system font. Numbers in DIN Alternate
+     on the phone's round screens and the paper page; the desktop and the phone's Home and saved rounds use figures, the
+     system font with even-width digits. */
+  --numbers: "DIN Alternate", "Avenir Next Condensed", -apple-system, sans-serif;
+  --figures: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  --words: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+
+  /* Motion (DESIGN.md section 4): press feedback, panels, bars and numbers. Reduce Motion turns all of it off. */
+  --press: 90ms;
+  --panel: 200ms;
+  --move: 350ms;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* The desktop in dark mode (Miles, 12 December): near-black, with green kept for small highlights. Lighter marks and
+   words, checked against these surfaces in tests/contrast.test.js. Lie colours aren't used on the desktop. */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --ink: #e8ecea;
+  --ink-2: #9aa49f;
+  --ink-3: #626b66;
+
+  --paper: #08090a;
+  --page: #08090a;
+  --card: #0f1211;
+  --well: #161a18;
+  --wash: #141816;
+  --line: #1d2220;
+  --line-strong: #2c3330;
+  --panel-line: #1b201e;
+  --panel-head: #121614;
+  --panel-shadow: none;
+
+  --go: #63d395;
+  --go-hover: #7cdca7;
+  --go-soft: #12241a;
+  --band: #0d1612;
+  --on-band: #e8ecea;
+  --on-band-2: #9fb0a7;
+  --band-line: rgb(255 255 255 / .07);
+  --band-edge: rgb(255 255 255 / .06);
+  --tab-strip: rgb(0 0 0 / .3);
+  --mark-tile: #63d395;
+  --mark-flag: #08090a;
+
+  /* A lighter green and a deeper red, so they differ in lightness as well as hue (the colour checker's red-green gap
+     is 11.7), as in light mode. The green stays deep enough for light words on the approach grid's greenest square. */
+  --gained: #41ab71;
+  --lost: #b24840;
+  --gained-ink: #6fd69c;
+  --lost-ink: #ff8f85;
+  --band-gained: #41ab71;  /* the band is near-black in dark mode, so it takes the same pair as the page */
+  /* The miss squares on the Bag and Stats (Miles, 13 December 2026): a deep emerald, and a lighter one for their edges. */
+  --share: #1f9e6a;
+  --share-edge: #3fc58c;
+  --band-lost: #b24840;
+
+  --off-the-tee: #4f90f2;
+  --approach: #d28829;
+  --around: #cb599c;
+  --putting: #25b699;
+
+  --warn: #231c0e;
+  --warn-line: #4a3a15;
+  --warn-ink: #f1c460;
+  --bad: #261210;
+  --bad-line: #55221d;
+}

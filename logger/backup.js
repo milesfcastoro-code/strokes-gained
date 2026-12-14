@@ -18,7 +18,9 @@ const alike = (value) => JSON.stringify(value, (_, v) => (v && typeof v === 'obj
 
 /**
  * What an export file has that the phone doesn't. Anything that's different here from in the file stays as it is here,
- * and is counted in `clashes`.
+ * and is counted in `clashes`. A round or course with such a version was changed in both places, so the file's later
+ * versions of it, which build on the file's own copy, are left out too, and listed in `clashed` for Miles to sort out;
+ * bringing them in would quietly undo the change made here (Miles, 12 December 2026).
  */
 export function readExport(text, kept) {
   let file;
@@ -30,16 +32,24 @@ export function readExport(text, kept) {
   if (file?.format !== FORMAT) throw new Error("That file isn't an export from this app.");
   if (file.formatVersion !== 1) throw new Error('That file is from a newer version of the app. Update this one first.');
 
-  const found = { drafts: [], rounds: [], courses: [], clashes: 0 };
+  const found = { drafts: [], rounds: [], courses: [], clashes: 0, clashed: [] };
   for (const kind of ['drafts', 'rounds', 'courses']) {
     const idOf = (item) => (kind === 'drafts' ? item.id : `${item.id} v${item.version}`);
     const here = new Map(kept[kind].map((item) => [idOf(item), item]));
+    const changedBoth = new Map();
     for (const item of file[kind] ?? []) {
       if (!isWhole(kind, item)) throw new Error('That file is damaged: something in it is incomplete. Nothing was brought in.');
       const same = here.get(idOf(item));
       if (!same) found[kind].push(item);
-      else if (alike(same) !== alike(item)) found.clashes += 1;
+      else if (alike(same) !== alike(item)) {
+        found.clashes += 1;
+        if (kind !== 'drafts') changedBoth.set(item.id, item);
+      }
       here.set(idOf(item), same ?? item);
+    }
+    if (changedBoth.size) {
+      found[kind] = found[kind].filter((item) => !changedBoth.has(item.id));
+      for (const { id, course, tees, date } of changedBoth.values()) found.clashed.push({ kind: kind === 'rounds' ? 'round' : 'course', id, course, tees, date });
     }
   }
   // An unfinished round that has since been saved here isn't unfinished any more.
