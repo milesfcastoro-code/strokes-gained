@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '435d6e6542a9';
+const VERSION = 'f82c2e5aaa65';
 const FILES = {
   "index.html": "5f855fab6fffb2d9c16f8958a61375fe97254758c1e8b9cab59e9bcf03b32d65",
   "style.css": "7d0ed0a568798cb1017e5725cdbcad8edd2fe686b70c5a4d48b337cd0a92232f",
@@ -12,7 +12,7 @@ const FILES = {
   "app.js": "7c8e8608cdbaebda31aedc8daf22b5610cbd8ec214d1a553161938d78d4f181b",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
-  "google-sheet.js": "0af696a690dcbf6222d1d8724b6937d4f9a5ef837fabeb94005663c74fc091da",
+  "google-sheet.js": "f59fe80482cce8f25bfe006dc2ed2d762d5cac39921608f6a9deb66d19705f47",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
   "round.js": "308432c0d69148aafa0b1792e953ff58d8b9491666ea8796d79ce972e41d6df7",

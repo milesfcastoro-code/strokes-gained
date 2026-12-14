@@ -19,18 +19,48 @@ export const BATCH = 10;
 const PATIENCE = 30_000;
 
 // A web app's address, as Deploy gives it: https://script.google.com/macros/s/<id>/exec, or with /a/macros/<domain>
-// for a school or work account.
-const ADDRESS = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec$/;
-const CODE = /^sgk_[0-9a-f]{32}$/;
+// for a school or work account. The code is sgk_ and 32 of 0 to 9 and a to f.
+const ADDRESS = /https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]{20,}\/exec(?=sgk_|[^\w-]|$)/i;
+const CODE = /sgk_[0-9a-f]{32}(?![0-9a-z])/;
+const SQUASHED_CODE = /sgk_[0-9a-f]{32}(?![0-9a-f])/;
+const BARE_CODE = /^[0-9a-f]{32}$/;
 
-/** The address and code as typed, checked: { connection } or { problem } in words. */
+const squash = (text) => String(text ?? '').replace(/\s+/g, '');
+
+/**
+ * The address and code as pasted, checked: { connection } or { problem } in words. Pasting is forgiven: spaces and
+ * line breaks, words around them (the whole line from the script's log), the code without its sgk_, and the address
+ * and code pasted together into either box. When one can't be found, the problem says what the box has instead.
+ */
 export function readConnection(address, code) {
-  const where = String(address ?? '').trim();
-  const key = String(code ?? '').trim().toLowerCase();
-  if (/^https:\/\/script\.google\.com\/.*\/dev$/.test(where)) return { problem: "That's the test address, which only works on the Mac. Use the one from Deploy, which ends in /exec." };
-  if (!ADDRESS.test(where)) return { problem: 'That doesn\'t look like the web app address. It starts with https://script.google.com/macros/s/ and ends with /exec.' };
-  if (!CODE.test(key)) return { problem: 'That doesn\'t look like the connection code. It starts with sgk_ and has 32 letters and numbers after it.' };
+  const [addressBox, codeBox] = [String(address ?? ''), String(code ?? '')];
+  const both = `${addressBox} ${codeBox}`;
+  const where = both.match(ADDRESS)?.[0];
+  if (!where) return { problem: addressProblem(squash(addressBox)) };
+  // The code, looked for in what's left: as pasted, then with any spaces or line breaks taken out of it.
+  const rest = both.replace(where, ' ').toLowerCase();
+  const bare = squash(codeBox).toLowerCase();
+  const key = rest.match(CODE)?.[0] ?? squash(rest).match(SQUASHED_CODE)?.[0] ?? (BARE_CODE.test(bare) ? `sgk_${bare}` : null);
+  if (!key) return { problem: codeProblem(squash(codeBox)) };
   return { connection: { address: where, code: key } };
+}
+
+function addressProblem(box) {
+  if (box === '') return 'The web app address box is empty. Paste the address there: it starts with https://script.google.com/macros/s/ and ends with /exec.';
+  if (/^https:\/\/script\.google\.com\/.*\/dev$/.test(box)) return "That's the test address, which only works on the Mac. Use the one from Deploy, which ends in /exec.";
+  if (/^AKfy[\w-]{20,}$/.test(box)) return "That's the deployment ID. Copy the Web app URL instead, the one under it starting https://script.google.com/macros/s/.";
+  if (/^sgk_/i.test(box)) return 'The address box has the code in it. Paste the web app address there, and the code in the box under it.';
+  return "That doesn't look like the web app address. It starts with https://script.google.com/macros/s/ and ends with /exec.";
+}
+
+function codeProblem(box) {
+  const lower = box.toLowerCase();
+  if (box === '') return 'The connection code box is empty. Paste the code there: it starts with sgk_.';
+  if (lower.includes('script.google.com')) return "The code box has the web address in it, not the code. Copy the code again (it starts with sgk_), wait a few seconds, then paste.";
+  const after = /sgk_([0-9a-z]*)/.exec(lower)?.[1];
+  if (after !== undefined && /[g-z]/.test(after)) return 'The code after sgk_ has a letter a code never has (only 0 to 9 and a to f), so it was probably typed or pasted wrong.';
+  if (after !== undefined) return `The code after sgk_ has ${after.length} letters and numbers, but it needs 32, so ${after.length < 32 ? 'part of it is missing' : 'something extra got in'}.`;
+  return "That doesn't look like the connection code. It starts with sgk_ and has 32 letters and numbers after it.";
 }
 
 export const keyOf = ({ id, version }) => `${id} v${version}`;
