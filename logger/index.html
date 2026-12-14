@@ -15,7 +15,12 @@
 <script>
   // Dark mode is a setting (Settings, off unless it's turned on). The app keeps a note of it here so the first thing drawn
   // is already the right colour; the setting itself, read a moment later, has the last word.
-  try { if (localStorage.getItem('strokes-gained-look') === 'dark') document.documentElement.dataset.mode = 'dark'; } catch {}
+  try {
+    if (localStorage.getItem('strokes-gained-look') === 'dark') {
+      document.documentElement.dataset.mode = 'dark';
+      document.querySelector('meta[name="theme-color"]').content = '#08090a';
+    }
+  } catch {}
 </script>
 <link rel="stylesheet" href="../shared/tokens.css">
 <link rel="stylesheet" href="../shared/charts.css">

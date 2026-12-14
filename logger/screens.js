@@ -651,6 +651,8 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     <section>${heading('Strokes gained during a round')}${choices('setSetting', { false: 'Off', true: 'On' }, s.sgDuringRound, { name: 'sgDuringRound' })}
       <p class="hint">Tap the score at the top of a hole to see your round so far. Always hidden on tournament rounds: the Rules of Golf don't allow working out stats from a competition round while you play it.</p></section>
     ${levelSection(s)}
+    <section>${heading('Dark mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.dark === true, { name: 'dark' })}
+      <p class="hint">For using the app in the evening. Light is easier to read in sunlight. Rounds are saved the same either way.</p></section>
     <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
       <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div></section>
     ${sheetSection({ google, versions })}

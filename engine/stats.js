@@ -75,10 +75,14 @@ function openRound(round, level) {
   return { id: round.id, round, result, eligible: isEligible(round), shots };
 }
 
-/** Just the last 10 eligible rounds: how Miles is playing now. */
+/**
+ * Just the last 10 eligible rounds: how Miles is playing now. earlier: the eligible rounds before them, kept only so
+ * that the latest round can be set against the 10 before it (threePuttsLately); nothing else counts them.
+ */
 export function lately(book) {
   const entries = book.eligible.slice(-ROLLING);
-  return { entries, eligible: entries, shots: entries.flatMap((entry) => entry.shots), level: book.level };
+  const earlier = [...(book.earlier ?? []), ...book.eligible.slice(0, -ROLLING)];
+  return { entries, eligible: entries, earlier, shots: entries.flatMap((entry) => entry.shots), level: book.level };
 }
 
 export function group(shots) {
@@ -192,10 +196,12 @@ export function scoreBreakdown(entry) {
 
 const isFirstPutt = (shot, all) => !all.some((s) => s.roundId === shot.roundId && s.hole === shot.hole && s.lie === 'green' && s.number < shot.number);
 
+/** Holes holed with three putts or more from the green. A conceded hole has no card score (R24), so it's never one. */
+const threePutted = (entries) => holesOf(entries).filter((h) => h.outcome === 'holed' && h.shots.filter((s) => s.lie === 'green').length >= 3);
+
 export function putting(book) {
   const putts = inCategory(book, 'putting');
   const short = putts.filter((s) => s.distance < 6);
-  const threePutted = (entries) => holesOf(entries).filter((h) => h.outcome === 'holed' && h.shots.filter((s) => s.lie === 'green').length >= 3);
   const lags = putts.filter((s) => s.distance >= 30 && isFirstPutt(s, putts));
   const missedLags = lags.filter((s) => !s.holed);
   const tagged = missedLags.filter((s) => s.puttMiss);
@@ -456,15 +462,43 @@ export const FOCUS = {
   'putt-35': 'Speed control',
 };
 
-/** Pace looks poor at this many three-putts a round, or when missed long putts finish more than this far away. */
-export const POOR_PACE = { threePuttsPerRound: 1, leftFeet: 4, least: 5 };
+/**
+ * Pace looks poor at this many three-putts a round, or when missed long putts finish more than this far away.
+ * earlierRounds: full rounds needed before the latest one to say whether its three-putts are up.
+ */
+export const POOR_PACE = { threePuttsPerRound: 1, leftFeet: 4, least: 5, earlierRounds: 5 };
 
 /**
- * Whether pace on the greens looks poor (Miles, 11 December 2026). Long putts: first putts from 30 feet or more that
- * missed; at least 5 are needed to judge them. Three-putts are per full round. Poor if either test fails, and also when
- * there aren't yet enough long putts to judge and three-putts don't settle it, so speed control stays the default.
+ * Three-putts in the latest full round against the average over the full rounds before it, up to 10 (Miles,
+ * 13 December 2026). Up when the latest round has more than that average, once there are at least 5 earlier full
+ * rounds. With a book from lately(), the rounds before the last 10 count as earlier rounds here too.
  *
- *   { poor, judged, threePuttsPerRound, leftFeet, missed }
+ *   { up, latest, average, rounds, round, shots }   latest: three-putts in the latest full round (null with none);
+ *   average: a round, over the earlier rounds; rounds: how many earlier rounds; shots: the latest round's three-putts
+ */
+export function threePuttsLately(book) {
+  const full = [...(book.earlier ?? []), ...book.eligible];
+  const last = full.at(-1);
+  const before = full.slice(-1 - ROLLING, -1);
+  const latest = last ? threePutted([last]) : [];
+  const average = before.length ? threePutted(before).length / before.length : null;
+  return {
+    up: Boolean(last) && before.length >= POOR_PACE.earlierRounds && latest.length > average,
+    latest: last ? latest.length : null,
+    average,
+    rounds: before.length,
+    round: last ? { id: last.id, date: last.round.date, course: last.round.course } : null,
+    shots: latest.flatMap((h) => h.shots.filter((s) => s.lie === 'green')),
+  };
+}
+
+/**
+ * Whether pace on the greens looks poor (Miles, 11 and 13 December 2026). Long putts: first putts from 30 feet or more
+ * that missed; at least 5 are needed to judge them. Three-putts are per full round. Poor if either test fails, if the
+ * latest full round has more three-putts than the rounds before it (threePuttsLately), and also when there aren't yet
+ * enough long putts to judge and three-putts don't settle it, so speed control stays the default.
+ *
+ *   { poor, judged, threePuttsPerRound, leftFeet, missed, threePuttsUp }   threePuttsUp: threePuttsLately()
  */
 export function pace(book) {
   const { threePutts, lag } = putting(book);
@@ -472,7 +506,8 @@ export function pace(book) {
   const judged = missed >= POOR_PACE.least;
   const threePutting = (threePutts.perRound ?? 0) >= POOR_PACE.threePuttsPerRound;
   const leaving = judged && lag.averageLeftFeet > POOR_PACE.leftFeet;
-  return { poor: threePutting || leaving || !judged, judged, threePuttsPerRound: threePutts.perRound, leftFeet: lag.averageLeftFeet, missed };
+  const threePuttsUp = threePuttsLately(book);
+  return { poor: threePutting || leaving || threePuttsUp.up || !judged, judged, threePuttsPerRound: threePutts.perRound, leftFeet: lag.averageLeftFeet, missed, threePuttsUp };
 }
 
 /** pace: from pace(). Without it, a 20-35 ft leak gets speed control, as SPEC.md had it before 11 December. */
@@ -486,10 +521,15 @@ export function focusFor(leak, { poor = true } = {}) {
   return lostToBigMisses < lost / 2 ? 'Strategy: club down, aim away from trouble' : null;
 }
 
-/** Every bucket losing strokes, worst first, each with its focus. A bucket that gains strokes is never a leak. */
+/**
+ * Every bucket losing strokes, worst first, each with its focus. A bucket that gains strokes is never a leak.
+ * The 20-35 ft leak, whose focus follows pace, also carries pace(), so that a page can say why.
+ */
 export function practiceLeaks(book) {
   const howPaceLooks = pace(book);
-  return leakTable(book).filter((row) => row.perRound < 0).map((row) => ({ ...row, focus: focusFor(row, howPaceLooks) }));
+  return leakTable(book).filter((row) => row.perRound < 0).map((row) => ({
+    ...row, focus: focusFor(row, howPaceLooks), ...(row.bucket === 'putt-20' && { pace: howPaceLooks }),
+  }));
 }
 
 /** The top two leaks. */

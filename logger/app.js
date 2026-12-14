@@ -62,8 +62,9 @@ let shownAt = 0;
 // The round card's picture, made as soon as the card is on the screen. An iPhone only opens the share sheet while the
 // tap that asks for it is fresh, and making the picture takes a moment, so Save image mustn't have to wait for it.
 let cardPicture = null; // { key, file }: file is null until it's made
-// The card names the level it was scored against, so a new level makes a new picture.
-const cardKey = () => `${state.openRound.id} v${state.openRound.version} ${levelOf(state.settings.level)}`;
+// The card names the level it was scored against, and takes the page's colours, so a new level or switching dark mode
+// on or off makes a new picture.
+const cardKey = () => `${state.openRound.id} v${state.openRound.version} ${levelOf(state.settings.level)} ${state.settings.dark ? 'dark' : 'light'}`;
 
 function readyCard() {
   const card = state.screen === 'round' && state.openRound && app.querySelector('.roundcard');
@@ -735,7 +736,27 @@ const setArchived = once(async (archived) => {
 
 function changeSettings(changes) {
   state.settings = { ...state.settings, ...changes };
+  if ('dark' in changes) showLook();
   return store.saveSettings(state.settings);
+}
+
+// Dark mode: a switch in Settings, off unless Miles turns it on, whatever the iPhone is set to (SPEC.md section 7).
+// logger/index.html reads the note before anything is drawn, so the app opens in the right colour with no white flash;
+// the setting, read a moment later, has the last word.
+const LOOK_NOTE = 'strokes-gained-look';
+const STRIP = { dark: '#08090a', light: '#f3f5f0' }; // the theme colour: the strip at the very top
+function showLook() {
+  const look = state.settings.dark === true ? 'dark' : 'light';
+  if (look === 'dark') document.documentElement.dataset.mode = 'dark';
+  else delete document.documentElement.dataset.mode;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', STRIP[look]);
+  // Kept only while it's dark, so with dark mode off the app keeps nothing new on the phone.
+  try {
+    if (look === 'dark') localStorage.setItem(LOOK_NOTE, 'dark');
+    else localStorage.removeItem(LOOK_NOTE);
+  } catch {
+    // Private browsing can refuse it. The app still opens in the right colour, a moment later.
+  }
 }
 
 // ---------------------------------------------------------------- export and import
@@ -880,6 +901,7 @@ async function load() {
   onScreen = kept.onScreen;
   Object.assign(state, { settings: kept.settings, drafts: kept.drafts, rounds: latest(kept.rounds).sort(byDate), courses: latest(kept.courses), versions: kept.rounds });
   Object.assign(state.google, { connection: kept.google, sent: new Set(kept.googleSent.keys), at: kept.googleSent.at });
+  showLook();
 }
 
 /** Get everything that's been kept, and carry on from where the app was closed. */

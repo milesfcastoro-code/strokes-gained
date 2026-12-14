@@ -1,22 +1,22 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '49c36d06410c';
+const VERSION = 'be56dd5e138f';
 const FILES = {
-  "index.html": "5f855fab6fffb2d9c16f8958a61375fe97254758c1e8b9cab59e9bcf03b32d65",
+  "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
   "style.css": "7d0ed0a568798cb1017e5725cdbcad8edd2fe686b70c5a4d48b337cd0a92232f",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "4f982bc063182a44e62fadd1bc417913760c47e8130ab45d05cb0d7c49232e53",
+  "app.js": "8bc9e22a416af310b86d98deabf17e4a2cedb796dc35aadde8a471230bd24d03",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
   "google-sheet.js": "ba87bcf7a87f86ec02e7f0a7f912337f35e8c97902f24f94c6d13efa422accef",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
   "round.js": "308432c0d69148aafa0b1792e953ff58d8b9491666ea8796d79ce972e41d6df7",
-  "screens.js": "2589ac2893f44804d786f0b3962619042b04eca29de7d731f6ee26fe1a4b99a9",
+  "screens.js": "3dabc70f6e543491d975bcf3712490cde56e2a0cdeeaa9d85f232199aa9cac96",
   "store.js": "5559041ce595e50b509dc3b1f1875e4952d5a8a60b7e4824559a0cc6f7803b1f",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
   "words.js": "b20a02b29c0f98897f58fa95a95f2212d5e1700444070fb836c30fd5735895b2",
@@ -26,7 +26,7 @@ const FILES = {
   "../engine/checks.js": "8ca547b4728da5bbfd9327e67b3ee90036b55ad0caaf8ee0ca48522fa6955474",
   "../engine/find-course.js": "7df1c6aa00d63933b3a53714c4f862bbef10ca19de80f9a8e93d9b1a5356168f",
   "../engine/handicap.js": "eb4022a06418d054a85135dde23250d1e0327b739e9911a6c1d4954afeff514b",
-  "../engine/stats.js": "7e5a50cb7216cda5dccfcdb1357ef1fa1daa428c8ef0304fc2ac205249d6cac8",
+  "../engine/stats.js": "a4502b96d2baac30a9de6c1789df8fedb1e59737725fd0f3c8267f2315d92ca0",
   "../shared/tokens.css": "a870834789664b0292be9f687d5126fca50c0c6fcd9ee493fcb71f742397b672",
   "../shared/charts.css": "b9b45ed2cf4148d3548a5ddcce9f637bd798365d6d86cde646ee733b62cb8c17",
   "../shared/html.js": "1381af3582b4bdc738f70e7933a2bf1fe191a9d8f9f4e787f25c229d5c5dc315",
