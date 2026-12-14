@@ -226,7 +226,7 @@ async function sendOnce(asked) {
       await store.saveGoogle(g.connection).catch(() => {});
     }
   } catch (error) {
-    if (g.connection === connection) g.problem = error instanceof SheetError ? { kind: error.kind, message: error.message } : { kind: 'google', message: error.message };
+    if (g.connection === connection) g.problem = error instanceof SheetError ? { kind: error.kind, message: error.message, offline: error.offline } : { kind: 'google', message: error.message };
   } finally {
     g.sending = false;
   }
@@ -242,7 +242,8 @@ async function rememberSent(keys) {
 /** What to say once a version just saved has had its chance to go to the Sheet. */
 function sheetWords(sentNow, problem) {
   if (sentNow) return "It's in your Google Sheet too.";
-  if (!problem || problem.kind === 'signal') return "It goes to your Google Sheet once there's a signal.";
+  if (!problem || (problem.kind === 'signal' && problem.offline)) return "It goes to your Google Sheet once there's a signal.";
+  if (problem.kind === 'signal') return "It couldn't reach your Google Sheet yet, and keeps trying while the app is open.";
   return `It isn't in your Google Sheet yet. ${problem.message}`;
 }
 
@@ -604,14 +605,16 @@ const taps = {
     g.checking = true;
     show();
     let checked = null;
+    let offline = false;
     try {
       checked = await post(connection, { check: true });
     } catch (error) {
-      // With no signal it's kept, and checked by the first send. Anything else means it wouldn't work: not kept.
+      // With no answer it's kept, and checked by the first send. Anything else means it wouldn't work: not kept.
       if (!(error instanceof SheetError && error.kind === 'signal')) {
         g.form.problem = error.message;
         return;
       }
+      ({ offline } = error);
     } finally {
       g.checking = false;
     }
@@ -620,7 +623,8 @@ const taps = {
     // Everything on the phone goes, even what an earlier connection sent: the Sheet adds nothing it already has.
     await store.saveGoogleSent({ keys: [], at: null });
     Object.assign(g, { connection: kept, sent: new Set(), at: null, problem: null, form: { address: '', code: '', problem: '' } });
-    say(checked ? `Connected to ${checked.sheet}.` : "Kept. There's no signal now, so the connection is checked once there is.");
+    say(checked ? `Connected to ${checked.sheet}.` : offline ? "Kept. There's no signal now, so the connection is checked once there is."
+      : "Kept, but your Google Sheet didn't answer. It keeps trying while the app is open.");
     backUp();
   },
   sendSheet: () => backUp({ asked: true }),

@@ -110,11 +110,17 @@ export function entryFor(round) {
   };
 }
 
-/** Why a send didn't work. kind: 'signal' (try again later by itself), 'code' (Google said no), or 'google'. */
+/**
+ * Why a send didn't work. kind: 'signal' (nothing came back: tried again later by itself), 'code' (Google said no),
+ * or 'google'. offline: for 'signal', whether the phone itself says it has no signal. With a signal and still no
+ * answer, the likeliest reason is the web app's "Who has access" not being Anyone: Google then sends the phone to its
+ * sign-in page, which the phone isn't allowed to read (13 December 2026, on Miles's phone).
+ */
 export class SheetError extends Error {
-  constructor(kind, message) {
+  constructor(kind, message, { offline = false } = {}) {
     super(message);
     this.kind = kind;
+    this.offline = offline;
   }
 }
 
@@ -138,7 +144,8 @@ export async function post({ address, code }, body, { fetch = globalThis.fetch, 
     });
     text = await response.text();
   } catch {
-    throw new SheetError('signal', 'No signal, or Google took too long to answer.');
+    const offline = globalThis.navigator?.onLine === false;
+    throw new SheetError('signal', offline ? 'No signal right now.' : "Couldn't reach your Google Sheet.", { offline });
   } finally {
     clearTimeout(timer);
   }

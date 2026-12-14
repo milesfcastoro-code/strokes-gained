@@ -620,17 +620,19 @@ function sheetSection({ google: g, versions }) {
   if (!g.connection) {
     return html`<section>${heading('Google Sheet backup', 'Not connected')}
       <p class="hint">Once it's connected, every round you save is added to your own Google Sheet. With no signal it waits, and goes later.</p>
-      <div class="row flat"><span class="grow"><label>Web app address<input data-in="sheetAddress" value="${g.form.address}" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="https://script.google.com/macros/s/..."></label></span></div>
-      <div class="row flat"><span class="grow"><label>Connection code<input data-in="sheetCode" value="${g.form.code}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-enter="connectSheet" placeholder="sgk_..."></label></span></div>
+      <div class="row flat"><span class="grow"><label>Web app address<input data-in="sheetAddress" value="${g.form.address}" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Paste the address here"></label></span></div>
+      <div class="row flat"><span class="grow"><label>Connection code<input data-in="sheetCode" value="${g.form.code}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-enter="connectSheet" placeholder="Paste the code here"></label></span></div>
       ${g.form.problem && html`<p class="alert" role="alert">${g.form.problem}</p>`}
       ${button('connectSheet', g.checking ? 'Checking...' : 'Connect', { kind: 'big primary', disabled: g.checking })}
-      <p class="hint">Both come from setting up the Sheet. They stay on this phone, and are never put in an export file.</p></section>`;
+      <p class="hint">Both come from setting up the Sheet: the address ends in /exec, and the code starts with sgk_. They stay on this phone, and are never put in an export file.</p></section>`;
   }
   const waiting = waitingOf(versions, g.sent).length;
   const [title, detail] = g.sending ? ['Sending...', 'Adding rounds to the Sheet']
     : waiting === 0 ? ['Up to date', `Everything saved on this phone is in the Sheet.${g.at ? ` Last sent ${lastSent(g.at)}.` : ''}`]
       : [`${plural(waiting, 'save')} waiting to go`, !g.problem ? 'Going in a moment.'
-        : g.problem.kind === 'signal' ? 'No signal right now. They go by themselves once there is one, while the app is open.' : g.problem.message];
+        : g.problem.kind !== 'signal' ? g.problem.message
+          : g.problem.offline ? 'No signal right now. They go by themselves once there is one, while the app is open.'
+            : "Couldn't reach your Google Sheet. It keeps trying while the app is open. If this stays with a good signal, check that the script's Who has access is Anyone (Deploy, Manage deployments)."];
   return html`<section>${heading('Google Sheet backup', g.connection.sheet ? `Connected to ${g.connection.sheet}` : 'Connected')}
     <div class="row flat" role="status"><span class="grow"><b>${title}</b><small class="${sheetNeedsALook(g, versions) ? 'alert' : ''}">${detail}</small></span></div>
     ${waiting > 0 && !g.sending && button('sendSheet', 'Send now', { kind: 'big' })}

@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'f82c2e5aaa65';
+const VERSION = '49c36d06410c';
 const FILES = {
   "index.html": "5f855fab6fffb2d9c16f8958a61375fe97254758c1e8b9cab59e9bcf03b32d65",
   "style.css": "7d0ed0a568798cb1017e5725cdbcad8edd2fe686b70c5a4d48b337cd0a92232f",
@@ -9,14 +9,14 @@ const FILES = {
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "7c8e8608cdbaebda31aedc8daf22b5610cbd8ec214d1a553161938d78d4f181b",
+  "app.js": "4f982bc063182a44e62fadd1bc417913760c47e8130ab45d05cb0d7c49232e53",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
-  "google-sheet.js": "f59fe80482cce8f25bfe006dc2ed2d762d5cac39921608f6a9deb66d19705f47",
+  "google-sheet.js": "ba87bcf7a87f86ec02e7f0a7f912337f35e8c97902f24f94c6d13efa422accef",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
   "round.js": "308432c0d69148aafa0b1792e953ff58d8b9491666ea8796d79ce972e41d6df7",
-  "screens.js": "d5d9a17c06f2628c2e1244c8b714732538215903342b62e3aba34f0087f061f4",
+  "screens.js": "2589ac2893f44804d786f0b3962619042b04eca29de7d731f6ee26fe1a4b99a9",
   "store.js": "5559041ce595e50b509dc3b1f1875e4952d5a8a60b7e4824559a0cc6f7803b1f",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
   "words.js": "b20a02b29c0f98897f58fa95a95f2212d5e1700444070fb836c30fd5735895b2",
