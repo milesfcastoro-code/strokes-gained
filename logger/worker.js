@@ -1,25 +1,25 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '18b0141fcf6f';
+const VERSION = 'e9b7612de9b2';
 const FILES = {
   "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
-  "style.css": "f62045e91d0be38bfa93bb760cf8e37500dbfe3ed495c44c4b6e3028f5423c75",
+  "style.css": "3a084af4d153dba6bb13265b556ccf922988c572842e6087dfb86feeaa6c5562",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "e6b2401eac129ef75c6e15b0d3d8ba64e800b3af79079dfb3e89aa83239251b8",
+  "app.js": "a9b0981434685d745ec4337bdc62b75ee4b68896a0e06ed5a1342250ef951c3a",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
-  "google-sheet.js": "ba87bcf7a87f86ec02e7f0a7f912337f35e8c97902f24f94c6d13efa422accef",
+  "google-sheet.js": "93770fcc7242669ece91d1f922dfc29f1a65fc2180e9fe5f516f4e3402b2df28",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
-  "offline.js": "c9c042eade1cd6f715c5858ca17c7232622d03abc9ef38c2d678b567201459cb",
+  "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "e0297330883a783702e8ee2923d4c04d3375ba0503b0c539e9591a7da686553e",
-  "screens.js": "91d441de8874383bf73583f4d77cdfe5f5d5f30d27228eb6a348755f7f16d113",
-  "store.js": "c4ecd7019c4854dbc4c7150cb18ec49527efff6c43750f37399411af3f8a074d",
+  "screens.js": "d920457796d6c186e8d5cfaa92cd69a7147553e324805285e24fc5bbb9f30dfe",
+  "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
-  "words.js": "b20a02b29c0f98897f58fa95a95f2212d5e1700444070fb836c30fd5735895b2",
+  "words.js": "1c68506211e8674449fe3002b6caee453c8c82be21a03a2f8cc8b5d47e93bbe6",
   "../engine/index.js": "d18208f4357e73351ea0b988a199896bb2ef3d157c15ea536dc13ae95ac3172f",
   "../engine/expected.js": "61d8b8b361d937587e389b0fc95758c4de253347cb6c324effd928a93e8dacd0",
   "../engine/scoring.js": "481223a24c95f21896c7eb8e394c096883630b4f1cd776454507d8d5ff051ce2",

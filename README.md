@@ -4,7 +4,14 @@ A phone app for logging a round of golf and seeing where the strokes went, measu
 
 **Open it: https://milesfcastoro-code.github.io/strokes-gained/**
 
-On an iPhone, open that in Safari, tap Share, then Add to Home Screen.
+## First time
+
+1. Put it on your home screen, and open it from there each time, so your rounds are kept in one place.
+   - iPhone: open the link in Safari, tap Share, then Add to Home Screen.
+   - Android: open the link in Chrome, tap the three dots, then Add to Home screen (or Install app).
+2. A short walk-through opens the first time. It covers measuring your pace, finding your course, logging a shot and Simplified mode (fewer taps). You can skip it, and open it again from Settings, under How it works.
+3. Strokes gained is measured against the PGA Tour average, so minus numbers are normal. Settings has other levels.
+4. If something goes wrong, close the app and open it again. Your saved rounds are kept. If it comes back, take a screenshot and report it on this page's Issues tab.
 
 ## What it does
 
@@ -14,7 +21,7 @@ On an iPhone, open that in Safari, tap Share, then Add to Home Screen.
 - Asks about likely mistakes before a round is saved, like a missing penalty or a distance with a digit left out.
 - Finds your course online and fills in every hole, the rating and the slope, then estimates your handicap.
 - Keeps your rounds on your phone. There are no accounts, ads or tracking. Finding a course sends only what you search for, never where you are.
-- Can back up every saved round to your own Google Sheet, through a small script in the Sheet. A round saved with no signal goes later, and each version of a round is added exactly once, even when the signal drops mid-send.
+- Advanced: can back up every saved round to your own Google Sheet, through a small script you set up in the Sheet. Export does the same job by hand. A round saved with no signal goes later, and each version of a round is added exactly once, even when the signal drops mid-send.
 
 ## How it's built
 

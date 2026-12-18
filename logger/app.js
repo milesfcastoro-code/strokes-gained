@@ -11,7 +11,7 @@ import { keyOf, post, readConnection, SheetError, sendWaiting, waitingOf } from 
 import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
 import { copyApp, isInstalled, isPhone, protectStorage, takeOver, useUpdate } from './offline.js';
 import * as log from './round.js';
-import { screen } from './screens.js';
+import { screen, tourCards } from './screens.js';
 import { DEFAULT_SETTINGS, latest, openStore } from './store.js';
 import { draw } from './ui.js';
 import { GROUNDS, prettyDate, ROUND_TYPES, WINDS } from './words.js';
@@ -34,6 +34,7 @@ const state = {
   draft: null,       // the one on the screen
   edit: null,        // { what: 'shot', 'insert' or 'finish', number, index, entry, tags }: the shot being changed
   newHole: null,     // { par, yards, straight }, for a hole the course doesn't have yet
+  tour: null,        // the walk-through: { at, from: 'first' or 'settings', cards }
   setup: null,       // the round setup screen
   asked: [],         // tags the review screen is asking for
   openRound: null,
@@ -272,6 +273,11 @@ async function keepCourse(course) {
   return saved;
 }
 
+const newTour = (from) => ({ at: 0, from, cards: tourCards({ inBrowser: state.inBrowser, first: from === 'first' }) });
+
+/** Only a phone that has never been used: nothing saved, no round started, not already seen. A phone with rounds never sees it. */
+const tourDue = () => state.settings.tourSeen !== true && ![state.rounds, state.versions, state.drafts, state.courses].some((list) => list.length);
+
 const courseOf = ({ course, tees }) => state.courses.find((c) => c.id === courseId(course, tees)) ?? null;
 const savedVersion = (id) => state.rounds.find((round) => round.id === id);
 
@@ -330,6 +336,22 @@ const taps = {
   handicap: () => go('handicap', { indexProblem: '' }),
   courses: () => go('courses'),
   settings: () => go('settings', { paceProblem: '' }),
+
+  // ---- the walk-through (SPEC.md R73)
+  tourOpen: () => go('tour', { tour: newTour('settings'), paceProblem: '' }),
+  tourNext() {
+    if (state.tour.at < state.tour.cards.length - 1) state.tour.at += 1;
+    else return taps.tourSkip();
+    return undefined;
+  },
+  tourBack() { state.tour.at = Math.max(0, state.tour.at - 1); },
+  // Done and Skip are the same: once either is tapped the first time, it never comes back by itself.
+  tourSkip() {
+    if (state.tour.from !== 'first') return taps.settings();
+    const saving = changeSettings({ tourSeen: true });
+    go('home', { draft: null });
+    return saving;
+  },
   closeSheet: () => { state.sheet = null; },
 
   // ---- starting a round
@@ -787,7 +809,7 @@ async function importFile(file) {
   const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? '' : 's'}`;
   const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.length, 'unfinished round')].filter(Boolean);
   const clashed = found.clashed.map((c) => (c.kind === 'course' ? `${c.course}, ${c.tees} tees` : `the round at ${c.course || 'a course with no name'} on ${prettyDate(c.date)}`));
-  const left = clashed.length ? ` Changed both here and on the Mac, so the file's changes to ${clashed.join('; ')} weren't brought in, and the copy here still counts.`
+  const left = clashed.length ? ` Changed both here and on your computer, so the file's changes to ${clashed.join('; ')} weren't brought in, and the copy here still counts.`
     : found.clashes ? ` ${found.clashes} differed from what's here, so ${found.clashes === 1 ? 'it was' : 'they were'} left alone.` : '';
   say(`${added.length ? `Brought in ${added.join(', ')}.` : 'Nothing new in that file.'}${left}`);
 }
@@ -825,7 +847,7 @@ const PACE_RANGE = [1, 6];
 const paceFits = (value) => value.trim() !== '' && Number(value) >= PACE_RANGE[0] && Number(value) <= PACE_RANGE[1];
 const paceProblem = () => `Feet in one pace is between ${PACE_RANGE[0]} and ${PACE_RANGE[1]}, so it's still ${state.settings.feetPerPace}. Nothing was changed.`;
 
-const indexProblem = () => `An index is a number like +2.1 or 8.4${state.settings.officialIndex ? `, so it's still ${state.settings.officialIndex}` : ''}. Nothing was changed.`;
+const indexProblem = () => `An index is a number like 14.2 or +1.3${state.settings.officialIndex ? `, so it's still ${state.settings.officialIndex}` : ''}. Nothing was changed.`;
 
 function keepIndex(value) {
   if (readIndex(value) === undefined) {
@@ -920,6 +942,7 @@ async function start() {
   }
   const id = onScreen;
   if (state.drafts.some((draft) => draft.id === id && !draft.discarded)) taps.resume({ id });
+  else if (tourDue()) go('tour', { tour: newTour('first') });
   show();
   copyApp((offline) => {
     state.offline = offline;

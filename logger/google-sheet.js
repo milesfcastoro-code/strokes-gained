@@ -10,7 +10,7 @@
 // published files and never in an export file.
 
 import { scoreRound } from '../engine/index.js';
-import { GROUNDS, ROUND_TYPES, WINDS } from './words.js';
+import { GROUNDS, REPORT, ROUND_TYPES, WINDS } from './words.js';
 
 const APP = 'strokes-gained';
 /** Round versions sent at a time. The Sheet's script takes up to 25. */
@@ -47,7 +47,7 @@ export function readConnection(address, code) {
 
 function addressProblem(box) {
   if (box === '') return 'The web app address box is empty. Paste the address there: it starts with https://script.google.com/macros/s/ and ends with /exec.';
-  if (/^https:\/\/script\.google\.com\/.*\/dev$/.test(box)) return "That's the test address, which only works on the Mac. Use the one from Deploy, which ends in /exec.";
+  if (/^https:\/\/script\.google\.com\/.*\/dev$/.test(box)) return "That's the test address, which only works on the computer you set the Sheet up on. Use the one from Deploy, which ends in /exec.";
   if (/^AKfy[\w-]{20,}$/.test(box)) return "That's the deployment ID. Copy the Web app URL instead, the one under it starting https://script.google.com/macros/s/.";
   if (/^sgk_/i.test(box)) return 'The address box has the code in it. Paste the web app address there, and the code in the box under it.';
   return "That doesn't look like the web app address. It starts with https://script.google.com/macros/s/ and ends with /exec.";
@@ -127,8 +127,8 @@ export class SheetError extends Error {
 const WHY = {
   'wrong code': ['code', 'Google turned the connection code away. Check it, then connect again.'],
   'not from the app': ['google', "The Sheet's script didn't recognise the app."],
-  damaged: ['google', "The Sheet's script couldn't read what was sent. Tell Claude."],
-  unreadable: ['google', "The Sheet's script couldn't read what was sent. Tell Claude."],
+  damaged: ['google', `The Sheet's script couldn't read what was sent. ${REPORT}`],
+  unreadable: ['google', `The Sheet's script couldn't read what was sent. ${REPORT}`],
 };
 
 /** Send one request to the Sheet's script and read its answer. */
@@ -156,7 +156,7 @@ export async function post({ address, code }, body, { fetch = globalThis.fetch, 
     throw new SheetError('google', "Google didn't answer as the Sheet's script would. Check the script is deployed as a web app, for Anyone.");
   }
   if (!answer?.ok) {
-    const [kind, message] = WHY[answer?.why] ?? ['google', "The Sheet's script said no. Tell Claude."];
+    const [kind, message] = WHY[answer?.why] ?? ['google', `The Sheet's script said no. ${REPORT}`];
     throw new SheetError(kind, message);
   }
   return answer;
@@ -184,7 +184,7 @@ export async function sendWaiting({ connection, versions, sent, remember, send =
     }
     sheet = answer.sheet ?? sheet;
     await remember(sent, sheet);
-    if (batch.some((round) => !sent.has(keyOf(round)))) throw new SheetError('google', "The Sheet's script didn't take every round sent. Tell Claude.");
+    if (batch.some((round) => !sent.has(keyOf(round)))) throw new SheetError('google', `The Sheet's script didn't take every round sent. ${REPORT}`);
   }
   return { sent: confirmed, sheet };
 }

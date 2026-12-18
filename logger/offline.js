@@ -2,6 +2,7 @@
 
 /** Whether this is the app on the home screen, rather than a page in Safari. They keep separate rounds. */
 export const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export const isAndroid = () => /Android/.test(navigator.userAgent);
 export const isPhone = () => /iPhone|iPad|Android/.test(navigator.userAgent);
 
 const LOCK = 'strokes-gained';

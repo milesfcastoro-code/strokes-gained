@@ -17,16 +17,17 @@ import {
 } from './round.js';
 import { courseId } from './courses.js';
 import { waitingOf } from './google-sheet.js';
+import { isAndroid } from './offline.js';
 import { html } from './ui.js';
 import {
-  ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate,
+  ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate, REPORT,
   ROUND_TYPES, scoreName, spotName, toPar, WINDS,
 } from './words.js';
 
 /** What to show. key tells one screen from the next, so moving between them starts at the top with fresh buttons. */
 export function screen(state) {
   const page = SCREENS[state.screen](state);
-  const key = state.screen === 'hole' && !state.edit ? `hole-${state.draft.at}-${phaseShown(state.draft)}` : state.screen;
+  const key = state.screen === 'hole' && !state.edit ? `hole-${state.draft.at}-${phaseShown(state.draft)}` : state.screen === 'tour' ? `tour-${state.tour.at}` : state.screen;
   return html`
     ${state.trouble && html`<p class="trouble" role="alert">${state.trouble}</p>`}
     <main class="screen ${page.kind ?? 'scroll'}" data-key="${key}">${page.body}</main>
@@ -105,8 +106,8 @@ function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBr
     <header class="band on-band home"><h1>Strokes gained</h1>${versusLine(level)}
       ${form.rounds > 0 ? html`<p class="headline"><b class="sg" data-count="${form.total}" data-kind="gain">${gain(form.total)}</b><small>strokes gained a round, ${form.rounds === 1 ? 'your last full round' : `your last ${form.rounds} full rounds`}</small></p>`
         : !form.error && html`<p class="headline"><small>Once you've saved a full 18-hole round, your strokes gained a round shows here.</small></p>`}</header>
-    ${form.error && alarm(form.error, 'Your saved rounds are safe and unchanged. Tell Claude.')}
-    ${inBrowser && html`<section class="note">${heading('Put this on your home screen first')}<p>In Safari, tap Share, then Add to Home Screen, and open it from there. Rounds logged here in Safari won't show up in the app on your home screen.</p></section>`}
+    ${form.error && alarm(form.error, `Your saved rounds are safe and unchanged. ${REPORT}`)}
+    ${inBrowser && html`<section class="note">${heading('Put this on your home screen first')}<p>${homeScreenSteps()} Rounds logged here in the browser won't show up in the app on your home screen.</p></section>`}
     ${offline?.update && html`<button class="row" data-do="useUpdate"><span class="grow"><b>Update ready</b><small>Tap to use it now, or it'll be used next time you open the app</small></span>${icons.GO}</button>`}
     ${open.map((draft) => resumeCard(draft))}
     ${button('newRound', 'Start a round', { kind: 'big primary' })}
@@ -240,7 +241,7 @@ function handicap({ rounds: all, courses, settings: s, indexProblem }) {
       ${official !== null && html`<div><p class="big">${indexText(official)}</p><small>official</small></div>`}</section>
     ${counts && html`<p class="hint">${counts.use === 1 ? 'Your best round' : `The best ${counts.use}`} of your last ${Math.min(scores, 20)}${counts.adjust ? `, less ${-counts.adjust} while there are only a few` : ''}.</p>`}
     ${unrated && html`<section class="note warn"><p>Some rounds can't count until their course has a rating and slope. Add them on the course's page.</p></section>`}
-    <section>${heading('Your official index', 'From GHIN, like +2.1')}<input data-in="officialIndex" value="${s.officialIndex}" aria-label="Official index" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="5">${indexProblem && html`<p class="alert" role="alert">${indexProblem}</p>`}<p class="hint">Stays on this phone.</p></section>
+    <section>${heading('Your official index', 'From your golf association (GHIN in the US), like 14.2 or +1.3')}<input data-in="officialIndex" value="${s.officialIndex}" aria-label="Official index" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="5">${indexProblem && html`<p class="alert" role="alert">${indexProblem}</p>`}<p class="hint">Stays on this phone.</p></section>
     ${known !== null && rated.length > 0 && html`<section>${heading('Strokes you get', 'A plus means you give them')}<div class="list">${rated.map((c) => html`<div class="row"><span class="grow"><b>${c.course}</b><small>${c.tees && `${c.tees} tees`}</small></span><span class="figure"><b>${strokesText(courseHandicap(known, { ...c, par: c.holes.reduce((t, h) => t + h.par, 0) }))}</b></span></div>`)}</div></section>`}
     <section>${heading('Round by round', rows.length ? 'The filled ones count' : '')}${rows.length ? html`<div class="list">${rows.map((r) => html`<button class="row" data-do="openRound" data-id="${r.round.id}"><span class="grow"><b>${r.round.course || 'Round'}</b>
       <small>${prettyDate(r.round.date)}${r.score !== null && `, ${r.score}`}</small>${r.why ? html`<small>Doesn't count because ${r.why}</small>` : r.yardsOff !== null && html`<small>Played ${Math.abs(r.yardsOff)} yards ${r.yardsOff < 0 ? 'shorter' : 'longer'} than it's rated, so this looks a little ${r.yardsOff < 0 ? 'better' : 'worse'} than it was</small>`}</span>
@@ -472,7 +473,7 @@ function review({ draft, asked }) {
   const goTo = (n, message) => html`<button class="row" data-do="goToHole" data-hole="${n}"><span class="badge small">${n}</span><span class="grow">${message}</span>${icons.GO}</button>`;
   return { body: html`
     ${bar('Check the round', { back: 'leaveReview' })}
-    ${error && alarm(error, "Nothing has been saved, and this round can't be until that's fixed. What you logged is kept. Tell Claude.")}
+    ${error && alarm(error, `Nothing has been saved, and this round can't be until that's fixed. What you logged is kept. ${REPORT}`)}
     ${problems.length > 0 && html`<section class="note bad">${heading('Fix these first')}<div class="list">${problems.map((p) => (p.hole ? goTo(p.hole, p.message) : html`<p>${p.message}</p>`))}</div></section>`}
     ${round.holes.length > 0 && html`<section>${heading('Does this match your card?')}${scorecard(draft, true)}</section>`}
     ${warnings.length + leftOut.length > 0 && html`<section class="note warn">${heading('Worth a second look', 'Fix these, or save anyway and say why in the note')}<div class="list">
@@ -524,7 +525,7 @@ const band = (title, back, body) => html`<header class="bar band-bar on-band"><b
 function round({ openRound: saved, settings }) {
   const level = levelIn(settings);
   const { result, error } = tryScore(saved, level);
-  if (error) return { body: html`${bar(saved.course || 'Round', { back: 'rounds' })}${alarm(error, 'Your saved round is safe and unchanged. Tell Claude.')}` };
+  if (error) return { body: html`${bar(saved.course || 'Round', { back: 'rounds' })}${alarm(error, `Your saved round is safe and unchanged. ${REPORT}`)}` };
   const story = roundStory({ result });
   const rows = Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: result.byCategory[key].strokesGained, small: plural(result.byCategory[key].shots, 'shot') }));
   return { body: html`
@@ -561,7 +562,7 @@ function standing(saved, result) {
 function soFar({ draft, courses, settings }) {
   const level = levelIn(settings);
   const { result, error } = tryScore(toRound(draft), level);
-  if (error) return { body: html`${bar('Round so far', { back: 'leaveSoFar' })}${alarm(error, 'What you logged is kept. Tell Claude.')}` };
+  if (error) return { body: html`${bar('Round so far', { back: 'leaveSoFar' })}${alarm(error, `What you logged is kept. ${REPORT}`)}` };
   const story = roundStory({ result });
   const rows = Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: result.byCategory[key].strokesGained, small: plural(result.byCategory[key].shots, 'shot') }));
   const usual = courses.find((c) => c.id === courseId(draft.course, draft.tees));
@@ -633,8 +634,8 @@ function lastSent(at) {
 
 function sheetSection({ google: g, versions }) {
   if (!g.connection) {
-    return html`<section>${heading('Google Sheet backup', 'Not connected')}
-      <p class="hint">Once it's connected, every round you save is added to your own Google Sheet. With no signal it waits, and goes later.</p>
+    return html`<section>${heading('Google Sheet backup (advanced)', 'Not connected')}
+      <p class="hint">This needs a small script set up in your own Google Sheet, so most golfers can skip it: Export everything, above, does the same job by hand. Once it's connected, every round you save is added to your Sheet. With no signal it waits, and goes later.</p>
       <div class="row flat"><span class="grow"><label>Web app address<input data-in="sheetAddress" value="${g.form.address}" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Paste the address here"></label></span></div>
       <div class="row flat"><span class="grow"><label>Connection code<input data-in="sheetCode" value="${g.form.code}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-enter="connectSheet" placeholder="Paste the code here"></label></span></div>
       ${g.form.problem && html`<p class="alert" role="alert">${g.form.problem}</p>`}
@@ -648,7 +649,7 @@ function sheetSection({ google: g, versions }) {
         : g.problem.kind !== 'signal' ? g.problem.message
           : g.problem.offline ? 'No signal right now. They go by themselves once there is one, while the app is open.'
             : "Couldn't reach your Google Sheet. It keeps trying while the app is open. If this stays with a good signal, check that the script's Who has access is Anyone (Deploy, Manage deployments)."];
-  return html`<section>${heading('Google Sheet backup', g.connection.sheet ? `Connected to ${g.connection.sheet}` : 'Connected')}
+  return html`<section>${heading('Google Sheet backup (advanced)', g.connection.sheet ? `Connected to ${g.connection.sheet}` : 'Connected')}
     <div class="row flat" role="status"><span class="grow"><b>${title}</b><small class="${sheetNeedsALook(g, versions) ? 'alert' : ''}">${detail}</small></span></div>
     ${waiting > 0 && !g.sending && button('sendSheet', 'Send now', { kind: 'big' })}
     <div class="list">${navRow('askDisconnect', 'Disconnect', "Stops sending. What's in the Sheet stays.")}</div>
@@ -658,13 +659,14 @@ function sheetSection({ google: g, versions }) {
 function settings({ settings: s, offline, paceProblem, google, versions }) {
   return { body: html`
     ${bar('Settings')}
+    <section class="list">${navRow('tourOpen', 'How it works', 'A short walk-through of the app')}</section>
     <section>${heading('Your pace')}<div class="row flat"><span class="grow"><label>Feet in one pace<input data-in="feetPerPace" inputmode="decimal" value="${s.feetPerPace}" maxlength="5" enterkeyhint="done"></label></span></div>
       ${paceProblem && html`<p class="alert" role="alert">${paceProblem}</p>`}
       <p class="hint">To measure it, walk 10 normal paces, measure the whole distance in feet, and divide by 10. A change counts from your next round, and never changes rounds you've played.</p></section>
     <section>${heading('Club on every full swing')}${choices('setSetting', { false: 'Off', true: 'On' }, s.clubEveryShot, { name: 'clubEveryShot' })}
       <p class="hint">Asks which club you hit on every full swing, not just drives. You can always skip it.</p></section>
     <section>${heading('Simplified mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.simplified === true, { name: 'simplified' })}
-      <p class="hint">Fewer taps: only the lie and the distance of every shot, with one-tap feet for short putts. Strokes gained is worked out the same way. No miss or club tags, so those rounds aren't in your miss patterns or club distances. Counts from your next round.</p></section>
+      <p class="hint">Fewer taps: only the lie and the distance of every shot, with one-tap feet for short putts. Strokes gained is worked out the same way. No miss or club tags, so those rounds can't show where you miss. Counts from your next round.</p></section>
     <section>${heading('Strokes gained during a round')}${choices('setSetting', { false: 'Off', true: 'On' }, s.sgDuringRound, { name: 'sgDuringRound' })}
       <p class="hint">Tap the score at the top of a hole to see your round so far. Always hidden on tournament rounds: the Rules of Golf don't allow working out stats from a competition round while you play it.</p></section>
     ${levelSection(s)}
@@ -676,6 +678,68 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
     <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them, or connect your Google Sheet, which then gets your saved rounds and nothing else. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>
     <p class="hint">Made by Miles C and Claude.</p>` };
+}
+
+// ---------------------------------------------------------------- the walk-through (SPEC.md R73)
+
+/** Putting the app on the home screen, in the words for this phone. */
+const homeScreenSteps = () => (isAndroid()
+  ? 'In Chrome, tap the three dots, then Add to Home screen (or Install app), and open the app from there each time.'
+  : 'In Safari, tap Share, then Add to Home Screen, and open the app from there each time.');
+
+/**
+ * Which cards, in order. In a phone's browser the first time, just the home screen card: the copy on the home screen
+ * keeps its own rounds and settings, so it shows the rest. Opened again from Settings, every card that applies.
+ */
+export const tourCards = ({ inBrowser, first }) => (inBrowser ? (first ? ['home'] : ['home', 'pace', 'course', 'shot', 'simplified']) : ['pace', 'course', 'shot', 'simplified']);
+
+// What's drawn on a card is the real thing, shown so a tap on it does nothing, except the two boxes that are the point.
+const inert = (body) => html`<div class="tourpiece" inert aria-hidden="true">${body}</div>`;
+
+const TOUR = {
+  home: {
+    title: 'Put it on your home screen',
+    body: () => html`<p>${homeScreenSteps()}</p><p>Rounds logged in the browser won't show up in the app on your home screen.</p>`,
+    piece: () => html`<div class="bigicon" aria-hidden="true">${isAndroid() ? icons.MORE : icons.SHARE}</div>`,
+  },
+  pace: {
+    title: 'Measure your pace',
+    body: () => html`<p>Putts and chips are typed in paces, and the app turns them into feet. Walk 10 normal paces, measure the whole distance in feet, and divide by 10.</p>
+      <p>No tape handy? 3 feet is a fair guess. You can change it any time in Settings.</p>`,
+    piece: ({ settings: s, paceProblem }) => html`<div class="row flat"><span class="grow"><label>Feet in one pace<input data-in="feetPerPace" inputmode="decimal" value="${s.feetPerPace}" maxlength="5" enterkeyhint="done"></label></span></div>
+      ${paceProblem && html`<p class="alert" role="alert">${paceProblem}</p>`}`,
+  },
+  course: {
+    title: 'Find your course',
+    body: () => html`<p>Tap Start a round, then Find a course online. It fills in every hole, the rating and the slope.</p>
+      <p>Not listed? Type its name, and each hole is saved as you play it.</p>`,
+    piece: () => inert(html`<div class="list">${findRow('setup')}</div>`),
+  },
+  shot: {
+    title: 'Log each shot',
+    body: () => html`<p>After every shot, tap where the ball is now, and type how far it is from the flag: yards, or paces on the green. Tap Next, or Holed when it goes in.</p>
+      <p>Recovery is only for when you had no normal swing at the green, and you decided before you hit.</p>
+      <p>Strokes gained is measured against the PGA Tour, so minus numbers are normal. Settings has other levels.</p>`,
+    piece: () => inert(lieButtons({ lie: 'fairway' }, { thick: false })),
+  },
+  simplified: {
+    title: 'Simplified mode',
+    body: () => html`<p>Fewer taps: only the lie and the distance of every shot, with one-tap feet buttons for short putts. Strokes gained is worked out the same way.</p>
+      <p>You skip the miss and club tags, so those rounds can't show where you miss. It counts from your next round.</p>`,
+    piece: ({ settings: s }) => html`<section>${heading('Simplified mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.simplified === true, { name: 'simplified' })}</section>
+      <p class="hint">You can open this walk-through again from Settings, under How it works.</p>`,
+  },
+};
+
+function tour(state) {
+  const { tour: t } = state;
+  const card = TOUR[t.cards[t.at]];
+  const last = t.at === t.cards.length - 1;
+  return { body: html`
+    <header class="tourbar">${t.at > 0 ? html`<button class="plain" data-do="tourBack" aria-label="Back">${icons.BACK}</button>` : html`<span class="plain"></span>`}
+      ${t.cards.length > 1 && html`<p class="dots" role="img" aria-label="Card ${t.at + 1} of ${t.cards.length}">${t.cards.map((_, i) => html`<i class="${i === t.at ? 'on' : ''}"></i>`)}</p>`}</header>
+    <section class="tourcard"><h1>${card.title}</h1>${card.body()}${card.piece(state)}</section>
+    <footer class="dock">${button('tourNext', last ? 'Done' : 'Next', { kind: 'big primary' })}${button('tourSkip', t.from === 'settings' ? 'Close' : 'Skip the tour', { kind: 'big' })}</footer>` };
 }
 
 // ---------------------------------------------------------------- when something's wrong
@@ -782,4 +846,4 @@ const SHEETS = {
   askRemove: () => html`${sheetTitle('Remove it from your stats?', 'It stays saved, and you can put it back.')}${button('removeRound', 'Remove it', { kind: 'big danger' })}${button('closeSheet', 'Keep it', { kind: 'big' })}`,
 };
 
-const SCREENS = { home, setup, find, found, handicap, hole, soFar, review, round, rounds, courses, course, settings, elsewhere, cantOpen };
+const SCREENS = { home, setup, find, found, handicap, hole, soFar, review, round, rounds, courses, course, settings, tour, elsewhere, cantOpen };
