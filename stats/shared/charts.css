@@ -1,0 +1,28 @@
+:root { --surface: var(--card); }
+.on-band { --surface: var(--band); }
+.drawing { display: block; max-width: 100%; overflow: visible; }
+.drawing text { font-size: 13px; fill: var(--ink); }
+.drawing .tick { font-size: 12.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.drawing .value { font: 700 16px var(--numbers); fill: var(--ink); }
+.drawing text.lifted { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.drawing .grid { stroke: var(--line); }
+.drawing .axis { stroke: var(--line-strong); }
+.drawing .target { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.drawing .gained { fill: var(--gained); }
+.drawing .lost { fill: var(--lost); }
+.drawing .wash { fill-opacity: .12; }
+.drawing .slot { fill: var(--ink); fill-opacity: .035; stroke: none; }
+.drawing polyline.trace { fill: none; stroke: var(--go); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.drawing polyline.halo { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; }
+.drawing circle.dot { fill: var(--go); stroke: var(--surface); stroke-width: 2; }
+.drawing circle.dot.gained { fill: var(--gained); }
+.drawing circle.dot.lost { fill: var(--lost); }
+.on-band .drawing text, .on-band .drawing .value { fill: var(--on-band); }
+.on-band .drawing .tick { fill: var(--on-band-2); }
+.on-band .drawing .grid { stroke: var(--band-line); }
+.on-band .drawing .axis { stroke: rgb(255 255 255 / .5); }
+.on-band .drawing .gained, .on-band .drawing circle.dot.gained { fill: var(--band-gained); }
+.on-band .drawing .lost, .on-band .drawing circle.dot.lost { fill: var(--band-lost); }
+.on-band .drawing .slot { fill: #fff; fill-opacity: .06; }
+.on-band .drawing polyline.trace { stroke: var(--on-band); }
+.on-band .drawing circle.dot { fill: var(--on-band); }

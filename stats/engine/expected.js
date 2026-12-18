@@ -1,0 +1,127 @@
+import baseline from '../baseline/pga-tour-baseline.json' with { type: 'json' };
+import handicaps from '../baseline/handicap-levels.json' with { type: 'json' };
+export const FEET_LIES = ['fringe', 'green'];
+export const YARD_LIES = ['tee', 'fairway', 'rough', 'sand', 'recovery'];
+export const LIES = [...YARD_LIES, ...FEET_LIES];
+export function unitFor(lie) {
+  if (FEET_LIES.includes(lie)) return 'feet';
+  if (YARD_LIES.includes(lie)) return 'yards';
+  throw new Error(`Unknown lie: ${lie}`);
+}
+export function inYards(lie, distance) {
+  return unitFor(lie) === 'feet' ? distance / 3 : distance;
+}
+export const LEVELS = ['tour', ...Object.keys(handicaps.levels)];
+export const DEFAULT_LEVEL = 'tour';
+export function levelOf(value) {
+  const key = String(value ?? DEFAULT_LEVEL);
+  return LEVELS.includes(key) ? key : DEFAULT_LEVEL;
+}
+export const isEstimate = (level) => levelOf(level) !== DEFAULT_LEVEL;
+export const levelName = (level) => (isEstimate(level) ? handicaps.levels[levelOf(level)].label : 'PGA Tour');
+export const versus = (level) => (isEstimate(level) ? `vs ${levelName(level).replace('Scratch', 'scratch')} (estimate)` : 'vs PGA Tour');
+export const whoIs = (level) => (!isEstimate(level) ? 'the Tour' : levelOf(level) === '0' ? 'a scratch golfer' : `a ${levelName(level)}`);
+function knownLevel(level) {
+  const key = String(level);
+  if (!LEVELS.includes(key)) throw new Error(`Unknown level: ${level}`);
+  return key;
+}
+export function expectedStrokes(lie, distance, level = DEFAULT_LEVEL) {
+  const unit = unitFor(lie);
+  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance <= 0) {
+    throw new Error(`Distance must be a number above zero (got ${distance} from the ${lie})`);
+  }
+  const key = knownLevel(level);
+  const tour = unit === 'feet' ? expectedPutts(distance) : expectedLongGame(lie, distance);
+  if (key === DEFAULT_LEVEL) return tour;
+  const table = handicaps.levels[key];
+  return unit === 'feet' ? tour + extraPutts(table.putting, distance) : levelLongGame(table, lie, distance);
+}
+function levelLongGame(table, lie, yards) {
+  const column = handicaps.longGame.columns.indexOf(lie);
+  const rows = table.longGame.rows.filter((row) => row[column] !== null).map((row) => [row[0], row[column]]);
+  const [firstYards, firstValue] = rows[0];
+  const [lastYards, lastValue] = rows[rows.length - 1];
+  if (yards < firstYards) return expectedLongGame(lie, yards) + firstValue - expectedLongGame(lie, firstYards);
+  if (yards > lastYards) return expectedLongGame(lie, yards) + lastValue - expectedLongGame(lie, lastYards);
+  const i = rows.findIndex(([rowYards]) => rowYards >= yards);
+  const [highYards, highValue] = rows[i];
+  if (highYards === yards) return highValue;
+  const [lowYards, lowValue] = rows[i - 1];
+  return lowValue + ((highValue - lowValue) * (yards - lowYards)) / (highYards - lowYards);
+}
+function extraPutts({ feet, extraPutts: extra }, distance) {
+  if (distance <= feet[0]) return (extra[0] * distance) / feet[0];
+  if (distance >= feet[feet.length - 1]) return extra[extra.length - 1];
+  const i = feet.findIndex((f) => f >= distance);
+  return extra[i - 1] + ((extra[i] - extra[i - 1]) * (distance - feet[i - 1])) / (feet[i] - feet[i - 1]);
+}
+function tableFor(lie) {
+  const column = baseline.longGame.columns.indexOf(lie);
+  return baseline.longGame.rows
+    .filter((row) => row[column] !== null)
+    .map((row) => [row[0], row[column]]);
+}
+const TABLES = Object.fromEntries(YARD_LIES.map((lie) => [lie, tableFor(lie)]));
+function expectedLongGame(lie, yards) {
+  const table = TABLES[lie];
+  const [firstYards, firstValue] = table[0];
+  const [lastYards, lastValue] = table[table.length - 1];
+  if (yards < firstYards) {
+    if (lie === 'tee') {
+      return expectedLongGame('fairway', yards) + baseline.longGame.teeUnder100.addToFairway;
+    }
+    return firstValue - baseline.longGame.under10SlopePerYard[lie] * (firstYards - yards);
+  }
+  if (yards > lastYards) {
+    return lastValue + baseline.longGame.over600SlopePerYard[lie] * (yards - lastYards);
+  }
+  const i = table.findIndex(([rowYards]) => rowYards >= yards);
+  const [highYards, highValue] = table[i];
+  if (highYards === yards) return highValue;
+  const [lowYards, lowValue] = table[i - 1];
+  return lowValue + ((highValue - lowValue) * (yards - lowYards)) / (highYards - lowYards);
+}
+function expectedPutts(feet) {
+  const longest = baseline.putting.longestPlottedFeet;
+  if (feet > longest) {
+    return puttingModel(longest) + baseline.putting.over60SlopePerFoot * (feet - longest);
+  }
+  return puttingModel(feet);
+}
+function puttingModel(feet) {
+  const yards = feet / 3;
+  const p1 = onePuttChance(yards);
+  const p3 = threePuttChance(yards);
+  return p1 + 2 * (1 - p1 - p3) + 3 * p3;
+}
+export function makeChance(feet, level = DEFAULT_LEVEL) {
+  const key = knownLevel(level);
+  const stretch = key === DEFAULT_LEVEL ? 1 : handicaps.levels[key].makeStretch;
+  return onePuttChance((feet * stretch) / 3);
+}
+function onePuttChance(yards) {
+  const m = baseline.putting.onePutt;
+  const widestAngle = (Math.atan(m.holeRadiusInches / 36 / yards) * 180) / Math.PI;
+  const spread = m.sigmaDistance * (yards + m.targetPastHoleYards);
+  const onLine = 2 * normalCdf(widestAngle / m.sigmaAngleDegrees) - 1;
+  const goodPace =
+    normalCdf((m.holeoutWindowYards - m.targetPastHoleYards) / spread) -
+    normalCdf(-m.targetPastHoleYards / spread);
+  return onLine * goodPace;
+}
+function threePuttChance(yards) {
+  const { a0, a1, a2, a3 } = baseline.putting.threePutt;
+  return 1 / (1 + Math.exp(a0 + a1 * yards + a2 * yards * yards)) + a3;
+}
+function normalCdf(z) {
+  if (z < 0) return 1 - normalCdf(-z);
+  if (z > 8) return 1;
+  let term = z;
+  let sum = z;
+  for (let k = 1; term > 1e-17 * sum; k++) {
+    term *= (z * z) / (2 * k + 1);
+    sum += term;
+  }
+  return 0.5 + (sum * Math.exp((-z * z) / 2)) / Math.sqrt(2 * Math.PI);
+}

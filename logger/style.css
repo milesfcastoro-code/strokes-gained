@@ -115,6 +115,8 @@ input:not([type=file]), textarea { width: 100%; min-height: 56px; padding: 10px 
 textarea { resize: none; display: block; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hint, .empty { color: var(--ink-2); font-size: 15px; }
+/* The stats website's address, to read off or copy. */
+.hint .site { color: var(--ink); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .empty { font-size: 17px; }
 .note { background: var(--card); box-shadow: var(--lift); border-radius: 20px; padding: 16px 18px; }
 .note h2 { color: var(--ink); }

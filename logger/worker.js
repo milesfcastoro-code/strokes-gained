@@ -1,10 +1,10 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '46d834538ee4';
+const VERSION = '8031f7c61e23';
 const FILES = {
   "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
-  "style.css": "3a084af4d153dba6bb13265b556ccf922988c572842e6087dfb86feeaa6c5562",
+  "style.css": "f0cc8a478e7b2a8df0112158b4b8d597c654b23648878c6d6018f35adf94fd8d",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
@@ -16,10 +16,10 @@ const FILES = {
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "a178ad3911ec27fc96abd8a16cd7a7f7c5eca819763f9e1a1d9b221c2bae4694",
-  "screens.js": "0e8dcbcf5eae8c988c9f7ac95d419a2b3970804a497d4935da52afae4b88257c",
+  "screens.js": "96ddc3949feec6ebb36c3aed1183637e0e2e48015c42b853112b13b94ebe5e7d",
   "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
-  "words.js": "1c68506211e8674449fe3002b6caee453c8c82be21a03a2f8cc8b5d47e93bbe6",
+  "words.js": "79c15eaddf40fc2e965553b25f0bb828edbdd480916ad9aecdde609a8fba3442",
   "../engine/index.js": "d18208f4357e73351ea0b988a199896bb2ef3d157c15ea536dc13ae95ac3172f",
   "../engine/expected.js": "61d8b8b361d937587e389b0fc95758c4de253347cb6c324effd928a93e8dacd0",
   "../engine/scoring.js": "481223a24c95f21896c7eb8e394c096883630b4f1cd776454507d8d5ff051ce2",

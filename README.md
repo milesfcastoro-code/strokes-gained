@@ -21,7 +21,20 @@ A phone app for logging a round of golf and seeing where the strokes went, measu
 - Asks about likely mistakes before a round is saved, like a missing penalty or a distance with a digit left out.
 - Finds your course online and fills in every hole, the rating and the slope, then estimates your handicap.
 - Keeps your rounds on your phone. There are no accounts, ads or tracking. Finding a course sends only what you search for, never where you are.
+- Shows every stat on a computer too, on the [stats website](https://milesfcastoro-code.github.io/strokes-gained/stats/), below.
 - Advanced: can back up every saved round to your own Google Sheet, through a small script you set up in the Sheet. Export does the same job by hand. A round saved with no signal goes later, and each version of a round is added exactly once, even when the signal drops mid-send.
+
+## More on a computer
+
+**Open it: https://milesfcastoro-code.github.io/strokes-gained/stats/**
+
+The same rounds in full: where the strokes go, every part of the game, trends, a weekly practice plan, a handicap estimate and some golf history. There's a made-up golfer to look around with first.
+
+1. In the phone app, tap Export and send the file to your computer.
+2. Open the website and drop the file in.
+3. Next time, export again and drop the new file in. Only what's new is added, and nothing is replaced.
+
+The file is read in your browser and kept only there. Nothing about your rounds is sent anywhere, and the page tells the browser to refuse if it ever tried. Some browsers clear a site's data if you don't visit for a while, so it can save a backup file with everything in it, and clear itself when you ask.
 
 ## How it's built
 

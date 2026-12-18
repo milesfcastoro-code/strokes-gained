@@ -21,7 +21,7 @@ import { isAndroid } from './offline.js';
 import { html } from './ui.js';
 import {
   ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate, REPORT,
-  ROUND_TYPES, scoreName, spotName, toPar, WINDS,
+  ROUND_TYPES, scoreName, spotName, statsSite, toPar, WINDS,
 } from './words.js';
 
 /** What to show. key tells one screen from the next, so moving between them starts at the top with fresh buttons. */
@@ -121,7 +121,8 @@ function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBr
       ${navRow('handicap', 'Handicap', handicapLine(rounds, courses, s))}
       ${navRow('settings', 'Settings', sheetNeedsALook(google, versions) ? "The Google Sheet isn't taking rounds" : 'Your pace, clubs, Google Sheet', sheetNeedsALook(google, versions))}
       ${navRow('exportAll', 'Export', toExport ? `${plural(toExport, 'round')} not exported yet` : lastExport ? `Last done ${prettyDate(lastExport.slice(0, 10))}` : 'Send yourself a copy', toExport > 0)}
-    </nav>` };
+    </nav>
+    ${rounds.length > 0 && html`<p class="hint">More stats on a computer: tap Export, send the file to your computer, and open <b class="site">${statsSite()}</b> there.</p>`}` };
 }
 
 const navRow = (does, label, small, alert = false) =>
@@ -671,7 +672,8 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     <section>${heading('Dark mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.dark === true, { name: 'dark' })}
       <p class="hint">For using the app in the evening. Light is easier to read in sunlight. Rounds are saved the same either way.</p></section>
     <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
-      <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div></section>
+      <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div>
+      <p class="hint">See more on a computer: export everything, send the file to your computer, and open <b class="site">${statsSite()}</b> there. The file is read in that browser and goes nowhere else.</p></section>
     ${sheetSection({ google, versions })}
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
     <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them, or connect your Google Sheet, which then gets your saved rounds and nothing else. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>

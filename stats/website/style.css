@@ -1,0 +1,14 @@
+.welcome { padding: 40px 0 38px; max-width: 66ch; }
+#band .welcome h1 { font-size: 34px; font-weight: 640; letter-spacing: -.03em; line-height: 1.12; color: var(--on-band); }
+#band .welcome p { margin-top: 12px; font-size: 15.5px; line-height: 1.5; }
+#page .drop + .how-to, #page .note + .how-to { margin-top: 22px; }
+.how-to { font-size: 14px; }
+.address { margin-top: 8px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.address a { text-decoration: underline; text-underline-offset: 3px; }
+.bag-table th.reach { width: 60%; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--warn-line); background: var(--warn); }
+#band .notice p { color: var(--ink); font-size: 13.5px; }
+.notices { display: grid; gap: 10px; padding-top: 18px; }
+.notice[role="status"] { border-color: transparent; background: var(--go-soft); }
+.notice span { display: flex; flex-wrap: wrap; gap: 8px; }
+.notice .button { color: var(--ink); }

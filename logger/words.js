@@ -9,17 +9,25 @@ export const GROUNDS = { firm: 'Firm', normal: 'Normal', soft: 'Soft' };
 export const PENALTY_NAMES = { water: 'Water or unplayable', ob: 'OB or lost, replayed', drop: 'OB or lost, drop rule', other: 'Other penalty' };
 
 /**
- * What another golfer is told when the app itself has a fault: nothing of theirs is lost, and where to report it. The
- * project's Issues page on GitHub is worked out from where the app is hosted, so the address isn't written into the
+ * The project's Issues page on GitHub, worked out from where the app is hosted, so the address isn't written into the
  * app's files (the published files hold nothing with a name in it beyond the page's own address).
  */
-export function reportWords(where = globalThis.location) {
+export function issuesPage(where = globalThis.location) {
   const user = /^([\w-]+)\.github\.io$/.exec(where?.hostname ?? '')?.[1];
   const repo = where?.pathname?.split('/')[1];
-  const page = user && repo ? `github.com/${user}/${repo}/issues` : "the project's Issues page on GitHub";
-  return `Close the app and open it again. If this comes back, take a screenshot and report it at ${page}.`;
+  return user && repo ? `github.com/${user}/${repo}/issues` : "the project's Issues page on GitHub";
 }
+
+/** What another golfer is told when the app itself has a fault: nothing of theirs is lost, and where to report it. */
+export const reportWords = (where) => `Close the app and open it again. If this comes back, take a screenshot and report it at ${issuesPage(where)}.`;
 export const REPORT = reportWords();
+
+/** The stats website's address, beside the app wherever it's hosted, without the https, to type on a computer. */
+export function statsSite(where = globalThis.location) {
+  if (!where?.href) return 'the stats website';
+  const { host, pathname } = new URL('../stats/', where.href);
+  return `${host}${pathname}`.replace(/\/$/, '');
+}
 
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
