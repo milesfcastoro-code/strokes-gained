@@ -15,7 +15,7 @@
 // The groups on the Stats tabs also carry perRound: strokes gained a full round (R29), or null with no full round.
 
 import { DEFAULT_LEVEL, expectedStrokes, inYards, makeChance } from './expected.js';
-import { CATEGORIES, isEligible, LEAK_BUCKETS, MISSES, penaltyStrokes, scoreRound } from './scoring.js';
+import { CATEGORIES, isEligible, LEAK_BUCKETS, MISSES, PENALTIES, penaltyStrokes, scoreRound } from './scoring.js';
 
 export { makeChance };
 
@@ -209,8 +209,9 @@ export function putting(book) {
     all: counted(book, putts),
     bands: PUTT_BANDS.map(([start, label]) => {
       const some = putts.filter((s) => bandOf(s.distance, PUTT_BANDS) === start);
-      return { label, ...counted(book, some), ...share(some.filter((s) => s.holed).length, some.length), tour: mean(some, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)) };
+      return { label, ...counted(book, some), ...share(some.filter((s) => s.holed).length, some.length), tour: mean(some, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)), misses: puttMissesOf(some) };
     }),
+    misses: puttMissesOf(putts),
     inside6: { ...share(short.filter((s) => s.holed).length, short.length), tour: mean(short, (s) => makeChance(s.distance, book.level ?? DEFAULT_LEVEL)), shots: short },
     threePutts: {
       perRound: book.eligible.length ? threePutted(book.eligible).length / book.eligible.length : null,
@@ -231,6 +232,12 @@ const missesOf = (shots) => {
   return { tagged: tagged.length, shots: tagged, counts: Object.fromEntries(MISSES.map((m) => [m, tagged.filter((s) => s.miss === m).length])), lean: leanOf(tagged) };
 };
 
+/** Missed putts the phone tagged short or long (Miles, 14 December 2026), and which way they lean. Only the short or long line. */
+const puttMissesOf = (putts) => {
+  const tagged = putts.filter((s) => s.puttMiss);
+  return { tagged: tagged.length, shots: tagged, lean: leanOf(tagged, 'puttMiss') };
+};
+
 /** A miss counts this many times one way, out of all its misses on that line, to be a pattern. */
 export const LEAN = { least: 6, share: 2 / 3 };
 const WAYS = { depth: ['short', 'long'], side: ['left', 'right'] };
@@ -238,13 +245,13 @@ const WAYS = { depth: ['short', 'long'], side: ['left', 'right'] };
 /**
  * Which way the tagged misses lean. "Short left" counts as short and as left. Each line (short or long, left or right)
  * is a pattern once it has at least 6 misses and two thirds or more go one way. strongest: the line with the bigger
- * share, or null when neither is a pattern.
+ * share, or null when neither is a pattern. tag: the shot's field holding the miss, puttMiss for putts.
  *
  *   { depth: { way, count, of, share, shots, pattern }, side: { ... }, strongest }
  */
-export function leanOf(tagged) {
+export function leanOf(tagged, tag = 'miss') {
   const lines = Object.fromEntries(Object.entries(WAYS).map(([line, [a, b]]) => {
-    const has = (way) => tagged.filter((s) => s.miss.split(' ').includes(way));
+    const has = (way) => tagged.filter((s) => s[tag].split(' ').includes(way));
     const [one, other] = [has(a), has(b)];
     const [way, some] = one.length >= other.length ? [a, one] : [b, other];
     const of = one.length + other.length;
@@ -586,6 +593,151 @@ export function parTrend(book, par) {
       id: entry.id, date: entry.round.date, course: entry.round.course,
       holes: here.holes, perHole: here.perHole, toPar: here.scored.toPar,
       rolling: { holes: lastTen.holes, rounds: lastTen.rounds, perHole: lastTen.perHole, thin: lastTen.thin, shots: lastTen.shots },
+    };
+  });
+}
+
+// ---------------------------------------------------------------- penalties (Miles, 14 December 2026)
+
+/** The kinds, as the phone's Penalty button offers them (R20). Water and unplayable share one, as do OB and lost ball. */
+export const PENALTY_KINDS = Object.fromEntries(Object.entries(PENALTIES).map(([kind, { label }]) => [kind, label]));
+/** Distance at the start, in yards (green and fringe feet as yards). */
+export const PENALTY_BANDS = [[0, 'Inside 40'], [40, '40-100'], [100, '100-150'], [150, '150-200'], [200, '200-300'], [300, '300+']];
+export const PENALTY_LIES = { tee: 'Tee', fairway: 'Fairway', rough: 'Rough', sand: 'Sand', recovery: 'Recovery', fringe: 'Fringe', green: 'Green' };
+/** Club tags in bag order, as the phone lists them (logger/words.js), then untagged. */
+const PENALTY_CLUBS = ['driver', '3-wood', '5-wood', 'hybrid', '3-iron', '4-iron', '5-iron', '6-iron', '7-iron', '8-iron', '9-iron', 'PW', 'GW', 'SW', 'LW', 'other', 'untagged'];
+
+const hasPenalty = (shot) => penaltyStrokes(shot) > 0;
+
+/**
+ * A set of penalty shots: how many, their penalty strokes, and what they cost. The cost is the strokes gained of the
+ * shots that caused them, penalty strokes included (R1, R53): it's already inside strokes gained, never added again.
+ *
+ *   { shots, count, strokes, total, average, perRound }   average: a penalty; perRound: a full round (R29), or null
+ */
+function penaltyGroup(book, shots) {
+  return { shots, count: shots.length, strokes: sum(shots, penaltyStrokes), total: sum(shots, (s) => s.strokesGained), average: mean(shots, (s) => s.strokesGained), perRound: perFullRound(book, shots) };
+}
+
+/** Rows of penalties out of the shots played from each place. thin: fewer than 20 shots played from there. */
+function penaltyRows(book, keys, keyOf) {
+  return keys.map(([key, label]) => {
+    const played = book.shots.filter((s) => keyOf(s) === key);
+    const here = penaltyGroup(book, played.filter(hasPenalty));
+    return { key, label, played: played.length, playedShots: played, rate: played.length ? here.count / played.length : null, thin: played.length < ENOUGH_SHOTS, ...here };
+  }).filter((row) => row.played);
+}
+
+/**
+ * Every logged hole in play order, oldest round first: whether it was penalty-free, and at, its place in the order the
+ * round was played (0 for the first hole played), counting unknown holes, which are themselves left out (R23).
+ */
+const penaltyHoles = (entries) => entries.flatMap((entry) => entry.result.holes
+  .map((hole, at) => ({ hole, at }))
+  .filter(({ hole }) => hole.counted)
+  .map(({ hole, at }) => {
+    const shots = entry.shots.filter((s) => s.hole === hole.number);
+    return { ...hole, roundId: entry.id, at, shots, free: !shots.some(hasPenalty), penalties: shots.filter(hasPenalty) };
+  }));
+
+/** Early and late in a round: by place in the order played (Miles, 14 December 2026). */
+export const PENALTY_THIRDS = [[0, 'Holes 1-6'], [6, 'Holes 7-12'], [12, 'Holes 13-18']];
+/** Which way, from the miss tag. "Short left" counts as short and as left, as in leanOf. */
+export const PENALTY_WAYS = ['on target', 'left', 'right', 'short', 'long'];
+const wentWay = (shot, way) => (way === 'on target' ? shot.miss === 'on target' : MISSES.includes(shot.miss) && shot.miss.split(' ').includes(way));
+
+/**
+ * Does it compound: strokes gained on the next hole played in the same round after a hole with a penalty, against the
+ * average logged hole. An unknown next hole, or none (the round's last hole), is skipped.
+ *
+ *   { holes, average, usual, difference, thin, shots }    average and usual: strokes gained a hole
+ */
+function nextHoles(book) {
+  const all = holesOf(book.entries);
+  const after = book.entries.flatMap((entry) => entry.result.holes.map((hole, i) => ({ hole, next: entry.result.holes[i + 1], entry }))
+    .filter(({ hole, next }) => hole.counted && next?.counted && hole.shots.some(hasPenalty))
+    .map(({ next, entry }) => ({ ...next, shots: entry.shots.filter((s) => s.hole === next.number) })));
+  const average = mean(after, (h) => h.strokesGained), usual = mean(all, (h) => h.strokesGained);
+  return { holes: after.length, average, usual, difference: average === null ? null : average - usual, thin: after.length < ENOUGH_HOLES, shots: after.flatMap((h) => h.shots) };
+}
+
+/** Penalty-free holes: made of tried, with the holes' shots. */
+const freeHoles = (holes) => ({ ...share(holes.filter((h) => h.free).length, holes.length), shots: holes.flatMap((h) => h.shots) });
+
+/**
+ * Penalties (SPEC.md section 6, "Penalties"): how often, what kind, from where, what they cost and how well they're
+ * avoided. Every rate is out of the shots or holes in the book; per round counts full rounds only (R29).
+ *
+ *   { level, all: penaltyGroup, strokesPerRound, holes: { made, tried, rate, shots },
+ *     run: { since, longest, last },          holes since the last penalty, the longest run, the last penalty shot or null
+ *     kinds: [{ kind, label, ...penaltyGroup }],
+ *     by: { part, club, lie, distance, way },  rows: { key, label, played, rate, thin, ...penaltyGroup }
+ *     untagged: penalty shots with no miss tag,
+ *     thirds: [{ key, label, holes, rate, thin, ...penaltyGroup }],   early and late in a round, out of holes played
+ *     next: nextHoles(book),
+ *     trend: penaltyTrend(book), lately: { ready, now, before } }   penalty-free holes, last 10 full rounds against the 10 before
+ */
+export function penalties(book) {
+  const shots = book.shots.filter(hasPenalty);
+  const holes = penaltyHoles(book.entries);
+  let since = 0, longest = 0, run = 0;
+  for (const h of holes) {
+    run = h.free ? run + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  since = run;
+  const full = book.eligible;
+  const fullPenalties = full.flatMap((e) => e.shots).filter(hasPenalty);
+  const now = full.slice(-ROLLING), before = full.slice(0, -ROLLING).slice(-ROLLING);
+  const sideOf = (entries) => ({ rounds: entries.length, ...freeHoles(penaltyHoles(entries)) });
+  const clubOfShot = (s) => (s.club ? (PENALTY_CLUBS.includes(s.club) ? s.club : 'other') : 'untagged');
+  return {
+    level: book.level ?? DEFAULT_LEVEL,
+    all: penaltyGroup(book, shots),
+    strokesPerRound: full.length ? sum(fullPenalties, penaltyStrokes) / full.length : null,
+    holes: freeHoles(holes),
+    run: { since: holes.length ? since : null, longest: holes.length ? longest : null, last: shots.at(-1) ?? null },
+    kinds: Object.entries(PENALTY_KINDS).map(([kind, label]) => ({ kind, label, ...penaltyGroup(book, shots.filter((s) => s.penalty.type === kind)) })),
+    by: {
+      part: penaltyRows(book, Object.entries(CATEGORIES), (s) => s.category),
+      club: penaltyRows(book, PENALTY_CLUBS.map((c) => [c, c]), clubOfShot),
+      lie: penaltyRows(book, Object.entries(PENALTY_LIES), (s) => s.lie),
+      distance: penaltyRows(book, PENALTY_BANDS.map(([start, label]) => [start, label]), (s) => bandOf(inYards(s.lie, s.distance), PENALTY_BANDS)),
+      way: PENALTY_WAYS.map((way) => {
+        const played = book.shots.filter((s) => wentWay(s, way));
+        const here = penaltyGroup(book, played.filter(hasPenalty));
+        return { key: way, label: way, played: played.length, playedShots: played, rate: played.length ? here.count / played.length : null, thin: played.length < ENOUGH_SHOTS, ...here };
+      }).filter((row) => row.played),
+    },
+    untagged: shots.filter((s) => !MISSES.includes(s.miss)),
+    thirds: PENALTY_THIRDS.map(([start, label]) => {
+      const some = holes.filter((h) => bandOf(h.at, PENALTY_THIRDS) === start);
+      const here = penaltyGroup(book, some.flatMap((h) => h.penalties));
+      return { key: start, label, holes: some.length, rate: some.length ? here.count / some.length : null, thin: some.length < ENOUGH_HOLES, ...here };
+    }),
+    next: nextHoles(book),
+    trend: penaltyTrend(book),
+    lately: { ready: now.length === ROLLING && before.length === ROLLING, now: sideOf(now), before: sideOf(before) },
+  };
+}
+
+/**
+ * Each full round (R29), oldest first: its penalty strokes, penalties and penalty-free holes, with the average penalty
+ * strokes a round over the last 10 as it stood after it.
+ *
+ *   [{ id, date, course, strokes, count, cost, holes: { made, tried }, shots, rolling: { rounds, strokes, shots } }]
+ */
+export function penaltyTrend(book) {
+  return book.eligible.map((entry, i, all) => {
+    const mine = entry.shots.filter(hasPenalty);
+    const lastTen = all.slice(Math.max(0, i + 1 - ROLLING), i + 1);
+    const tenShots = lastTen.flatMap((e) => e.shots).filter(hasPenalty);
+    const holes = penaltyHoles([entry]);
+    return {
+      id: entry.id, date: entry.round.date, course: entry.round.course,
+      strokes: sum(mine, penaltyStrokes), count: mine.length, cost: sum(mine, (s) => s.strokesGained),
+      holes: share(holes.filter((h) => h.free).length, holes.length), shots: mine,
+      rolling: { rounds: lastTen.length, strokes: sum(tenShots, penaltyStrokes) / lastTen.length, shots: tenShots },
     };
   });
 }

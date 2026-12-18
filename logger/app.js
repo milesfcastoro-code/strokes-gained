@@ -354,7 +354,7 @@ const taps = {
   startRound() {
     const { typing: _, ...details } = state.setup;
     const known = courseOf(details);
-    const draft = log.newRound({ ...details, course: known?.course ?? details.course.trim(), tees: known?.tees ?? details.tees.trim() }, { feetPerPace: state.settings.feetPerPace });
+    const draft = log.newRound({ ...details, course: known?.course ?? details.course.trim(), tees: known?.tees ?? details.tees.trim() }, { feetPerPace: state.settings.feetPerPace, simplified: state.settings.simplified === true });
     state.draft = draft;
     protectStorage();
     toHole(draft.at);
@@ -460,14 +460,15 @@ const taps = {
   teeOff: () => keep(log.teeOff(state.draft)),
   lie({ lie }) {
     const entry = typing();
-    const thick = lie === 'rough' && entry.lie === 'rough' ? !entry.thick : false;
+    const thick = !state.draft.simplified && lie === 'rough' && entry.lie === 'rough' ? !entry.thick : false;
     typeSpot({ lie, thick });
   },
   key({ keyPressed }) {
     if (state.sheet) state.sheet.yards = log.pressKey(state.sheet.yards, keyPressed, 'tee');
     else if (!state.edit && log.phaseOf(log.currentHole(state.draft)) === 'setup') state.newHole.yards = log.pressKey(state.newHole.yards, keyPressed, 'tee');
-    else typeSpot({ typed: log.pressKey(typing().typed, keyPressed, typing().lie) });
+    else typeSpot({ typed: log.pressKey(typing().feet ? '' : typing().typed, keyPressed, typing().lie) }); // a key starts again after a feet button
   },
+  feet: ({ value }) => typeSpot({ lie: 'green', typed: value, feet: true }),
   miss: ({ value }) => toggleTag('miss', value),
   puttMiss: ({ value }) => toggleTag('puttMiss', value),
   // played: the club of the shot just played (a re-tee, a shot played again, or a drive not tagged on the tee).
@@ -495,7 +496,7 @@ const taps = {
     // A shot played again from the same spot is a swing of its own, logged before it's hit, so its club is asked now.
     // Only when this penalty added it: a later penalty on that shot doesn't ask again.
     const hole = log.currentHole(state.draft);
-    if (hole.shots.length > swings && log.asksClub(hole.shots.at(-1), hole.par, state.settings.clubEveryShot)) sheet('clubs', { played: true });
+    if (!state.draft.simplified && hole.shots.length > swings && log.asksClub(hole.shots.at(-1), hole.par, state.settings.clubEveryShot)) sheet('clubs', { played: true });
   },
   conceding: () => sheet('conceding'),
   concede({ notplayed }) {
@@ -527,9 +528,9 @@ const taps = {
   reopen: () => keep(log.reopen(state.draft, state.draft.at)),
   editShot({ index }) {
     const shot = log.currentHole(state.draft).shots[index];
-    edit('shot', Number(index), log.entryFrom(shot), tagsOf(shot));
+    edit('shot', Number(index), log.entryFrom(shot, state.draft), tagsOf(shot));
   },
-  editFinish: () => edit('finish', null, log.entryFrom(log.currentHole(state.draft).finish)),
+  editFinish: () => edit('finish', null, log.entryFrom(log.currentHole(state.draft).finish, state.draft)),
   insertBefore: () => edit('insert', state.edit.index, log.BLANK_ENTRY),
   insertAfter: () => edit('insert', state.edit.index + 1, log.BLANK_ENTRY),
   editPenalty: () => sheet('editPenalty'),

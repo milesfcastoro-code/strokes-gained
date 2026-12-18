@@ -7,7 +7,7 @@
 //
 // Saved rounds and courses are only ever added to. Nothing here can change or remove one.
 
-export const DEFAULT_SETTINGS = { feetPerPace: 3, clubEveryShot: false, sgDuringRound: true, level: 'tour', dark: false, lastExport: null, state: '', officialIndex: '' };
+export const DEFAULT_SETTINGS = { feetPerPace: 3, clubEveryShot: false, simplified: false, sgDuringRound: true, level: 'tour', dark: false, lastExport: null, state: '', officialIndex: '' };
 
 /** Newest version of each thing, from a list of all versions. */
 export function latest(versions) {

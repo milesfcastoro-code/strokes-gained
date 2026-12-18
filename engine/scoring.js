@@ -7,6 +7,7 @@
 //     holesPlanned: 18 or 9, startingHole, complete,
 //     puttUnit, feetPerPace, note, warnings, archived,
 //     rating, slope, ratedYards,   as the course was rated when the round was saved (R41)
+//     simplified,                  true when logged in the phone's Simplified mode (R72); no tags on its shots
 //     matchPlay, startedAt,        phone rounds only; startedAt is how a phone round is told apart (R31)
 //     holes: [hole, ...]
 //   }

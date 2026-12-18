@@ -4,10 +4,13 @@
 //     id, baseVersion,              baseVersion: the saved version being edited, 0 for a new round
 //     course, tees, date, roundType, wind, ground, matchPlay, holesPlanned, startingHole, note,
 //     puttUnit, feetPerPace,        set when the round starts and kept, so every putt in it converts the same way (R11)
+//     simplified,                   true for a round logged with Simplified mode on (R72), otherwise left out. Set when
+//                                   the round starts and kept, like the pace
 //     holes: { 5: hole, ... },      only the ones visited
 //     at: 5,                        the hole on the screen
 //     entry: { lie, typed, thick, club }  the spot being typed in, and the club for the shot from there (club only
 //                                   once one is picked). On the tee, entry.club is the tee shot's club.
+//                                   feet: true when typed holds feet in a round paced in paces, from a feet button
 //     undo: [...]                   what to put back, latest last
 //   }
 //   hole = { number, par, yards, straight, shots, outcome, finish, score, nextPenalty }
@@ -30,7 +33,7 @@ export const localDate = (now = new Date()) =>
 
 // ---------------------------------------------------------------- starting and opening
 
-export function newRound(details, { feetPerPace, now = new Date(), random = Math.random().toString(36).slice(2, 8) }) {
+export function newRound(details, { feetPerPace, simplified = false, now = new Date(), random = Math.random().toString(36).slice(2, 8) }) {
   const draft = {
     baseVersion: 0,
     course: '', tees: '', date: localDate(now), roundType: '', wind: '', ground: '',
@@ -38,6 +41,7 @@ export function newRound(details, { feetPerPace, now = new Date(), random = Math
     ...details,
     startedAt: now.toISOString(),
     puttUnit: 'paces', feetPerPace,
+    ...(simplified && { simplified: true }),
     holes: {}, entry: BLANK_ENTRY, undo: [],
   };
   draft.id = `round-${draft.date}-${random}`;
@@ -50,6 +54,7 @@ export function fromRound(round) {
   const draft = {
     id: round.id, baseVersion: round.version, note: round.note ?? '', startedAt: round.startedAt,
     puttUnit: round.puttUnit ?? 'feet', feetPerPace: round.feetPerPace ?? 3,
+    ...(round.simplified && { simplified: true }),
     entry: BLANK_ENTRY, undo: [],
     holes: Object.fromEntries(round.holes.map((hole) => [hole.number, { ...blankHole(hole.number), ...structuredClone(hole) }])),
   };
@@ -68,6 +73,7 @@ export function toRound(draft) {
     ...round,
     puttUnit: draft.puttUnit,
     ...(draft.puttUnit === 'paces' && { feetPerPace: draft.feetPerPace }),
+    ...(draft.simplified && { simplified: true }),
     note: draft.note,
     startedAt: draft.startedAt,
     complete: holes.length === order.length && holes.every((hole) => hole.outcome !== null),
@@ -139,7 +145,10 @@ export function setHole(draft, number, { par, yards, straight }) {
 
 /** Type into the spot. Not undoable: there's a delete key. */
 export function type(draft, changes) {
-  const entry = { ...draft.entry, ...changes };
+  const { feet, ...was } = draft.entry;
+  const entry = { ...was, ...(feet && !('typed' in changes) && (changes.lie ?? was.lie) === 'green' && { feet }), ...changes };
+  // A number from a feet button is feet on the green and nothing anywhere else.
+  if (feet && !entry.feet && !('typed' in changes)) entry.typed = '';
   if (entry.lie !== 'rough') entry.thick = false;
   // Paces may have decimals; yards are whole (R10, R11).
   if (!FEET_LIES.includes(entry.lie)) entry.typed = entry.typed.split('.')[0];
@@ -162,7 +171,7 @@ export function pressKey(typed, key, lie) {
 export function spotFrom(entry, { puttUnit, feetPerPace }) {
   const value = Number(entry.typed);
   if (!LIES.includes(entry.lie) || !(value > 0)) return null;
-  const inPaces = FEET_LIES.includes(entry.lie) && puttUnit === 'paces';
+  const inPaces = FEET_LIES.includes(entry.lie) && puttUnit === 'paces' && !entry.feet;
   return {
     lie: entry.lie,
     distance: inPaces ? Math.round(value * feetPerPace * 100) / 100 : value,
@@ -172,13 +181,29 @@ export function spotFrom(entry, { puttUnit, feetPerPace }) {
 }
 
 /** The other way round, for changing a spot that's already logged. */
-export const entryFrom = (spot) => ({ lie: spot.lie, typed: String(spot.paces ?? spot.distance), thick: spot.thick ?? false });
+export const entryFrom = (spot, { puttUnit } = {}) => ({
+  lie: spot.lie, typed: String(spot.paces ?? spot.distance), thick: spot.thick ?? false,
+  ...(puttUnit === 'paces' && FEET_LIES.includes(spot.lie) && spot.paces === undefined && { feet: true }),
+});
 
 export const entrySpot = (draft) => spotFrom(draft.entry, draft);
 
 // ---------------------------------------------------------------- playing a hole
 
 const last = (hole) => hole.shots.at(-1);
+
+/**
+ * In a simplified round there's no tee screen: the first thing logged on a hole says the tee shot has been hit (R72).
+ * Until then the hole isn't started, so only looking at one never leaves a tee shot on it.
+ */
+export const teeIsImplied = (draft) => draft.simplified === true && phaseOf(currentHole(draft)) === 'tee';
+const impliedTee = (hole) => ({ lie: 'tee', distance: hole.yards });
+
+/** The hole as its screens show it: with the implied tee shot played. */
+export function holeInPlay(draft) {
+  const hole = currentHole(draft);
+  return teeIsImplied(draft) ? { ...hole, shots: [impliedTee(hole)] } : hole;
+}
 
 /** The tee shot, with the club picked for it on the tee screen unless one is given. */
 export function teeOff(draft, club = draft.entry.club ?? '') {
@@ -214,7 +239,7 @@ export function next(draft) {
   const spot = entrySpot(draft);
   if (!spot) throw new Error('That spot needs a lie and a distance');
   const shot = shotFrom(draft, spot);
-  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, shot));
+  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, shot), { played: true });
   // A putt that misses nearly always leaves another, so Green is picked already.
   return spot.lie === 'green' ? { ...after, entry: { ...BLANK_ENTRY, lie: 'green' } } : after;
 }
@@ -226,12 +251,12 @@ export function holed(draft) {
     if (spot) addShot(hole, shotFrom(draft, spot));
     else settlePenalty(hole);
     hole.outcome = 'holed';
-  });
+  }, { played: true });
 }
 
 /** The score Holed would give, so the button can say. */
 export function scoreIfHoled(draft) {
-  const hole = currentHole(draft);
+  const hole = holeInPlay(draft);
   return strokesSoFar(hole) + (hole.nextPenalty?.strokes ?? 0) + (entrySpot(draft) ? 1 : 0);
 }
 
@@ -256,7 +281,7 @@ export function penalty(draft, type, { strokes = PENALTIES[type].strokes[0], aga
     const { lie, distance, paces, thick } = last(hole);
     last(hole).penalty = given;
     if (again) addShot(hole, { lie, distance, ...(paces !== undefined && { paces }), ...(thick && { thick }) });
-  }, { keepEntry: type === 'other' });
+  }, { keepEntry: type === 'other', played: true });
 }
 
 function addShot(hole, shot) {
@@ -290,7 +315,7 @@ export function concede(draft, { notPlayed = false } = {}) {
     }
     settlePenalty(hole);
     hole.outcome = 'conceded';
-  });
+  }, { played: true });
 }
 
 /** Unknown (R23): only its score counts. */
@@ -305,7 +330,7 @@ export function markUnknown(draft, score) {
 export function reopen(draft, number) {
   const was = draft.holes[number];
   const reopened = change(draft, number, 'finished hole', (hole) => Object.assign(hole, { outcome: null, finish: null, score: null }));
-  return was?.outcome === 'conceded' && was.finish && number === draft.at ? { ...reopened, entry: entryFrom(was.finish) } : reopened;
+  return was?.outcome === 'conceded' && was.finish && number === draft.at ? { ...reopened, entry: entryFrom(was.finish, draft) } : reopened;
 }
 
 /**
@@ -375,10 +400,14 @@ export const holesLeftOut = (draft) => {
 
 // ---------------------------------------------------------------- undo
 
-/** Every change to a hole comes through here, so every one can be undone. */
-function change(draft, number, what, edit, { keepEntry = false } = {}) {
+/**
+ * Every change to a hole comes through here, so every one can be undone. played: it happens after the tee shot, which a
+ * simplified round adds in the same step, so one Undo takes both back.
+ */
+function change(draft, number, what, edit, { keepEntry = false, played = false } = {}) {
   const before = draft.holes[number] ?? blankHole(number);
   const hole = structuredClone(before);
+  if (played && teeIsImplied(draft)) addShot(hole, impliedTee(hole));
   edit(hole);
   // A shot that went in didn't miss.
   if (hole.outcome === 'holed') for (const tag of ['miss', 'puttMiss']) delete last(hole)[tag];
