@@ -12,8 +12,8 @@ import { roundCard, storyLine } from '../shared/draw.js';
 import * as icons from './icons.js';
 import { arrow } from './icons.js';
 import {
-  canHaveMiss, checksFor, currentHole, entryIsFullSwing, entrySpot, holeInPlay, holesLeftOut, isFullSwing, isStarted, localDate, nextHoleNumber, phaseOf,
-  progress, runningScore, scoreIfHoled, scoreOf, showsSoFar, spotFrom, strokeJustPlayed, strokesSoFar, teeIsImplied, toRound,
+  canHaveMiss, checksFor, currentHole, entryIsFullSwing, entrySpot, holesLeftOut, isFullSwing, isStarted, localDate, nextHoleNumber, phaseOf,
+  progress, runningScore, scoreIfHoled, scoreOf, showsSoFar, spotFrom, strokeJustPlayed, strokesSoFar, toRound,
 } from './round.js';
 import { courseId } from './courses.js';
 import { waitingOf } from './google-sheet.js';
@@ -170,7 +170,7 @@ function setup({ setup: s, courses, settings }) {
       <button data-do="pickStart" aria-pressed="${String(![1, 10].includes(s.startingHole))}">${[1, 10].includes(s.startingHole) ? 'Other' : s.startingHole}</button></div></section>
     <section>${heading('Format')}${choices('setupSet', { false: 'Stroke play', true: 'Match play' }, s.matchPlay, { name: 'matchPlay' })}</section>
     <section><label>Date<input type="date" data-in="date" value="${s.date}"></label></section>
-    ${!s.editing && settings.simplified === true && html`<p class="hint">Simplified mode is on, so this round asks only for the lie and the distance. You can turn it off in Settings.</p>`}
+    ${!s.editing && settings.simplified === true && html`<p class="hint">Simplified mode is on, so this round asks for the lie and the distance of each shot, and a club only off the tee. You can turn it off in Settings.</p>`}
     ${levelSection(settings)}
     <footer class="dock">${s.editing ? button('saveSetup', 'Done', { kind: 'big primary', disabled: !ready })
       : button('startRound', ready ? `Start on hole ${s.startingHole}` : 'Pick a course', { kind: 'big primary', disabled: !ready })}</footer>` };
@@ -251,8 +251,7 @@ function handicap({ rounds: all, courses, settings: s, indexProblem }) {
 
 // ---------------------------------------------------------------- 3, 4 and 5. a hole
 
-/** A simplified round has no tee screen: it goes straight to where the tee shot finished (R72). */
-const phaseShown = (draft) => (teeIsImplied(draft) ? 'play' : phaseOf(currentHole(draft)));
+const phaseShown = (draft) => phaseOf(currentHole(draft));
 
 function hole(state) {
   if (state.edit) return editShot(state);
@@ -272,7 +271,7 @@ function holeHeader(draft, settings) {
     ${(score.holes > 0 || onlyConceded) && (soFar
     ? html`<button class="figure" data-do="soFar" aria-label="${onlyConceded ? 'No score yet' : `${toPar(score.toPar)} thru ${score.holes}`}. Open the round so far">${figure}</button>`
     : html`<span class="figure">${figure}</span>`)}
-  </header>${h.par && strip(holeInPlay(draft))}`;
+  </header>${h.par && strip(currentHole(draft))}`;
 }
 
 /** The hole as a line from the tee to the flag, with a dot where each shot was played from. */
@@ -309,9 +308,9 @@ function tee({ draft, settings }) {
   return { kind: 'fixed tee', body: html`
     ${holeHeader(draft, settings)}
     <button class="teebox art" data-do="changeHole">${holeArt(h)}<span><b>${h.yards}</b>yards<small>Tap if the tee<br>has moved</small></span></button>
-    ${h.par >= 4 && h.straight === null && html`<div class="block"><h2>Is it a straight hole?</h2>${choices('setStraight', { true: 'Straight', false: 'Dogleg' }, null)}</div>`}
-    ${h.par >= 4 || settings.clubEveryShot ? html`<div class="block"><h2>Club <small>if you like</small></h2>
-      ${settings.clubEveryShot ? html`<div class="choices"><button data-do="clubs" aria-pressed="${String(club !== '')}">${club ? capital(club) : 'Pick a club'}</button></div>` : choices('club', CLUB_NAMES, club)}</div>` : ''}
+    ${h.par >= 4 && h.straight === null && !draft.simplified && html`<div class="block"><h2>Is it a straight hole?</h2>${choices('setStraight', { true: 'Straight', false: 'Dogleg' }, null)}</div>`}
+    ${h.par >= 4 || (settings.clubEveryShot && !draft.simplified) ? html`<div class="block"><h2>Club <small>if you like</small></h2>
+      ${settings.clubEveryShot && !draft.simplified ? html`<div class="choices"><button data-do="clubs" aria-pressed="${String(club !== '')}">${club ? capital(club) : 'Pick a club'}</button></div>` : choices('club', CLUB_NAMES, club)}</div>` : ''}
     <div class="acts">${button('teeOff', 'Tee shot played', { kind: 'go' })}</div>
     ${tools(draft)}` };
 }
@@ -339,14 +338,14 @@ function holeArt({ par, straight }) {
  * to be played from there, and is saved on that shot (Miles, 13 December 2026).
  */
 function play({ draft, settings }) {
-  const h = holeInPlay(draft);
+  const h = currentHole(draft);
   const { simplified } = draft; // asks only for the lie and the distance: no tags (R72)
   const shot = h.shots.at(-1);
   const { entry } = draft;
   const ready = Boolean(entrySpot(draft));
   const dropping = shot.penalty && shot.penalty.type !== 'other';
   const full = isFullSwing(shot, h.par);
-  const tag = simplified ? feetPad(entry) : full ? missPad(shot.miss, 'Last shot') : shot.lie === 'green' ? puttPad(shot.puttMiss) : '';
+  const tag = simplified ? (entry.lie === 'green' ? feetPad(entry) : '') : full ? missPad(shot.miss, 'Last shot') : shot.lie === 'green' ? puttPad(shot.puttMiss) : '';
   // With the setting off, a drive not tagged on the tee can still be, labelled as the tee shot's (Miles's choice).
   const teeClub = !simplified && !settings.clubEveryShot && full && shot.lie === 'tee' && h.par >= 4 && !shot.club;
   // The space is kept while the distance is typed, so the number doesn't jump when the button comes in.
@@ -357,7 +356,6 @@ function play({ draft, settings }) {
     <p class="ask ${dropping || h.nextPenalty ? 'pending' : ''}"><b><i>Shot ${strokesSoFar(h) + 1}</i> ${dropping ? 'Where did you drop?' : 'Where is it now?'}</b>
       ${dropping || h.nextPenalty ? html`<small>+${(h.nextPenalty ?? shot.penalty).strokes} ${h.nextPenalty ? 'on this shot' : 'penalty'}</small>`
         : teeClub ? html`<button class="chip" data-do="clubs" data-played="true">Tee shot: club?</button>`
-          : teeIsImplied(draft) ? html`<button class="chip" data-do="changeHole">Tee moved?</button>`
           : html`<small>From ${shot.lie === 'tee' ? 'the tee' : `${spotName(shot).toLowerCase()}, ${distanceOf(shot).split(',')[0]}`}</small>`}</p>
     ${lieButtons(entry, { thick: !simplified })}
     <div class="middle ${tag ? '' : 'alone'}"><div class="spot-side">${spotReadout(entry, draft)}${hitting}</div>${tag}</div>
@@ -442,8 +440,8 @@ function editShot({ draft, edit, settings }) {
   const spot = spotFrom(entry, draft);
   const shot = spot && { ...spot, ...tags };
   const isFinish = edit.what === 'finish';
-  const tag = draft.simplified ? feetPad(entry) : isFinish || !shot ? '' : canHaveMiss(shot, h.par) ? missPad(tags.miss) : shot.lie === 'green' ? puttPad(tags.puttMiss) : '';
-  const canClub = !isFinish && !draft.simplified && shot && ((shot.lie === 'tee' && h.par >= 4) || settings.clubEveryShot || tags.club);
+  const tag = draft.simplified ? (entry.lie === 'green' ? feetPad(entry) : '') : isFinish || !shot ? '' : canHaveMiss(shot, h.par) ? missPad(tags.miss) : shot.lie === 'green' ? puttPad(tags.puttMiss) : '';
+  const canClub = !isFinish && shot && ((shot.lie === 'tee' && h.par >= 4) || (!draft.simplified && (settings.clubEveryShot || tags.club)));
   return { kind: 'fixed', body: html`
     <header class="hole"><button class="plain" data-do="cancelEdit" aria-label="Cancel">${icons.BACK}</button>
       <h1>${edit.what === 'insert' ? `New shot ${edit.index + 1}` : isFinish ? 'Conceded here' : `Shot ${edit.index + 1}`}<small>Hole ${edit.number}</small></h1></header>
@@ -532,7 +530,7 @@ function round({ openRound: saved, settings }) {
     ${band(saved.course || 'Round', 'rounds', html`<div class="headline split"><p><b class="sg" data-count="${result.strokesGained}" data-kind="gain">${gain(result.strokesGained)}</b><small>${isEstimate(level) ? `strokes gained on ${whoIs(level)}'s average (estimate)` : 'strokes gained on the Tour average'}</small></p>
       <p><b>${result.score}</b><small>${toPar(result.score - result.par)}, ${prettyDate(saved.date)}</small></p></div>`)}
     <p class="hint">${standing(saved, result)}</p>
-    ${saved.simplified && html`<p class="hint">${SIMPLIFIED} Logged in Simplified mode: every shot's lie and distance, with no miss or club tags.</p>`}
+    ${saved.simplified && html`<p class="hint">${SIMPLIFIED} Logged in Simplified mode: every shot's lie and distance, and a club only off the tee, with no miss tags.</p>`}
     ${categoryBars(rows, 'Left of the line is strokes lost, right is gained. One round is a small sample.')}
     ${story.length > 0 && html`<section class="story">${heading('Round story', 'Strokes gained building up hole by hole')}<div class="plot">${storyLine(story)}</div></section>
     <section class="picture"><div class="thumb">${roundCard({ round: saved, result, story, categories: Object.entries(CATEGORIES), date: longDate(saved.date), level })}</div>
@@ -666,7 +664,7 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     <section>${heading('Club on every full swing')}${choices('setSetting', { false: 'Off', true: 'On' }, s.clubEveryShot, { name: 'clubEveryShot' })}
       <p class="hint">Asks which club you hit on every full swing, not just drives. You can always skip it.</p></section>
     <section>${heading('Simplified mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.simplified === true, { name: 'simplified' })}
-      <p class="hint">Fewer taps: only the lie and the distance of every shot, with one-tap feet for short putts. Strokes gained is worked out the same way. No miss or club tags, so those rounds can't show where you miss. Counts from your next round.</p></section>
+      <p class="hint">Fewer taps: the lie and the distance of every shot, a club only off the tee, and one-tap feet for short putts. Strokes gained is worked out the same way. No miss tags, so those rounds can't show where you miss. Counts from your next round.</p></section>
     <section>${heading('Strokes gained during a round')}${choices('setSetting', { false: 'Off', true: 'On' }, s.sgDuringRound, { name: 'sgDuringRound' })}
       <p class="hint">Tap the score at the top of a hole to see your round so far. Always hidden on tournament rounds: the Rules of Golf don't allow working out stats from a competition round while you play it.</p></section>
     ${levelSection(s)}
@@ -724,8 +722,8 @@ const TOUR = {
   },
   simplified: {
     title: 'Simplified mode',
-    body: () => html`<p>Fewer taps: only the lie and the distance of every shot, with one-tap feet buttons for short putts. Strokes gained is worked out the same way.</p>
-      <p>You skip the miss and club tags, so those rounds can't show where you miss. It counts from your next round.</p>`,
+    body: () => html`<p>Fewer taps: the lie and the distance of every shot, a club only off the tee, and one-tap feet buttons for short putts. Strokes gained is worked out the same way.</p>
+      <p>You skip the miss tags, so those rounds can't show where you miss. It counts from your next round.</p>`,
     piece: ({ settings: s }) => html`<section>${heading('Simplified mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.simplified === true, { name: 'simplified' })}</section>
       <p class="hint">You can open this walk-through again from Settings, under How it works.</p>`,
   },
@@ -758,7 +756,7 @@ const option = (does, label, small = '', data = {}, kind = '') => html`<button c
 
 const SHEETS = {
   penalties: ({ draft }) => {
-    const h = holeInPlay(draft);
+    const h = currentHole(draft);
     const shot = h.shots.at(-1);
     const strokes = (n) => `+${n}`;
     const here = distanceOf(shot).split(',')[0];
@@ -775,7 +773,7 @@ const SHEETS = {
       ${option('otherPenalty', 'Something else', 'Ball moved, wrong ball and so on', {})}</div>`;
   },
   otherPenalty: ({ draft }) => {
-    const h = holeInPlay(draft);
+    const h = currentHole(draft);
     // Strokes, as the top of the screen counts them, so "the one coming up" has the same number there and here.
     return html`${sheetTitle('Other penalty')}
       ${[1, 2].map((strokes) => html`<div class="pair">
@@ -809,7 +807,7 @@ const SHEETS = {
       <p class="hint">What you logged on this hole is left out of strokes gained, so nothing is guessed.</p>`;
   },
   conceding: ({ draft }) => {
-    const { shots } = holeInPlay(draft);
+    const { shots } = currentHole(draft);
     const shot = shots.at(-1);
     const first = shots.length === 1;
     const typed = entrySpot(draft);
@@ -819,7 +817,7 @@ const SHEETS = {
       ${option('closeSheet', first ? 'Log where it lay first' : 'Somewhere else', 'Pick the lie and distance, then tap Conceded again')}</div>`;
   },
   clubs: ({ settings: s, edit, draft, sheet: { played } }) => {
-    const list = s.clubEveryShot ? ALL_CLUBS : Object.keys(CLUB_NAMES);
+    const list = s.clubEveryShot && !draft.simplified ? ALL_CLUBS : Object.keys(CLUB_NAMES);
     const h = currentHole(draft);
     let title;
     if (edit) title = edit.entry.lie === 'tee' ? 'Club off the tee' : 'Which club?';

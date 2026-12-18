@@ -192,19 +192,6 @@ export const entrySpot = (draft) => spotFrom(draft.entry, draft);
 
 const last = (hole) => hole.shots.at(-1);
 
-/**
- * In a simplified round there's no tee screen: the first thing logged on a hole says the tee shot has been hit (R72).
- * Until then the hole isn't started, so only looking at one never leaves a tee shot on it.
- */
-export const teeIsImplied = (draft) => draft.simplified === true && phaseOf(currentHole(draft)) === 'tee';
-const impliedTee = (hole) => ({ lie: 'tee', distance: hole.yards });
-
-/** The hole as its screens show it: with the implied tee shot played. */
-export function holeInPlay(draft) {
-  const hole = currentHole(draft);
-  return teeIsImplied(draft) ? { ...hole, shots: [impliedTee(hole)] } : hole;
-}
-
 /** The tee shot, with the club picked for it on the tee screen unless one is given. */
 export function teeOff(draft, club = draft.entry.club ?? '') {
   return change(draft, draft.at, 'tee shot', (hole) => {
@@ -239,7 +226,7 @@ export function next(draft) {
   const spot = entrySpot(draft);
   if (!spot) throw new Error('That spot needs a lie and a distance');
   const shot = shotFrom(draft, spot);
-  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, shot), { played: true });
+  const after = change(draft, draft.at, 'shot', (hole) => addShot(hole, shot));
   // A putt that misses nearly always leaves another, so Green is picked already.
   return spot.lie === 'green' ? { ...after, entry: { ...BLANK_ENTRY, lie: 'green' } } : after;
 }
@@ -251,12 +238,12 @@ export function holed(draft) {
     if (spot) addShot(hole, shotFrom(draft, spot));
     else settlePenalty(hole);
     hole.outcome = 'holed';
-  }, { played: true });
+  });
 }
 
 /** The score Holed would give, so the button can say. */
 export function scoreIfHoled(draft) {
-  const hole = holeInPlay(draft);
+  const hole = currentHole(draft);
   return strokesSoFar(hole) + (hole.nextPenalty?.strokes ?? 0) + (entrySpot(draft) ? 1 : 0);
 }
 
@@ -281,7 +268,7 @@ export function penalty(draft, type, { strokes = PENALTIES[type].strokes[0], aga
     const { lie, distance, paces, thick } = last(hole);
     last(hole).penalty = given;
     if (again) addShot(hole, { lie, distance, ...(paces !== undefined && { paces }), ...(thick && { thick }) });
-  }, { keepEntry: type === 'other', played: true });
+  }, { keepEntry: type === 'other' });
 }
 
 function addShot(hole, shot) {
@@ -315,7 +302,7 @@ export function concede(draft, { notPlayed = false } = {}) {
     }
     settlePenalty(hole);
     hole.outcome = 'conceded';
-  }, { played: true });
+  });
 }
 
 /** Unknown (R23): only its score counts. */
@@ -401,13 +388,11 @@ export const holesLeftOut = (draft) => {
 // ---------------------------------------------------------------- undo
 
 /**
- * Every change to a hole comes through here, so every one can be undone. played: it happens after the tee shot, which a
- * simplified round adds in the same step, so one Undo takes both back.
+ * Every change to a hole comes through here, so every one can be undone.
  */
-function change(draft, number, what, edit, { keepEntry = false, played = false } = {}) {
+function change(draft, number, what, edit, { keepEntry = false } = {}) {
   const before = draft.holes[number] ?? blankHole(number);
   const hole = structuredClone(before);
-  if (played && teeIsImplied(draft)) addShot(hole, impliedTee(hole));
   edit(hole);
   // A shot that went in didn't miss.
   if (hole.outcome === 'holed') for (const tag of ['miss', 'puttMiss']) delete last(hole)[tag];
