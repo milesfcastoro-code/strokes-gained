@@ -1,5 +1,6 @@
 import { icons } from '../desktop/art.js';
 import { card, html, plural, shortDate, withBand } from '../desktop/ui.js';
+import { SOURCES } from '../logger/words.js';
 import { phoneApp } from './words.js';
 const clashName = (c) => (c.kind === 'course' ? `${c.course}${c.tees ? `, ${c.tees} tees` : ''}` : `the round at ${c.course || 'a course with no name'} on ${shortDate(c.date)}`);
 const clashNote = (clashed) => clashed.length > 0 && html`<p><b>Left as ${clashed.length === 1 ? 'it was' : 'they were'}:</b> ${clashed.map(clashName).join('; ')}. The file has a different copy from the one here, so the one here still counts. To use the file's, save a backup first, clear everything, then add the file again.</p>`;
@@ -28,6 +29,7 @@ export const exportSteps = html`<ol class="how-to">
   <li>Send the file to this computer. AirDrop it to a Mac, or email it to yourself.</li>
   <li>Drop it in the box. Next time, export again and drop the new file in: only what's new is added.</li>
 </ol>`;
+export const sources = card('Where the numbers come from', html`<p>${SOURCES}</p>`);
 export function welcome({ brought, lasts }) {
   return withBand(html`<div class="welcome">
     <h1>See where your strokes go</h1>
@@ -40,5 +42,6 @@ export function welcome({ brought, lasts }) {
         ${card('Your rounds stay with you', html`<p>The file is read here, in your browser, and ${lasts ? 'kept only in this browser on this computer' : 'gone when you close the page, since this browser is not letting the site store anything'}. It isn't uploaded, and there are no accounts or tracking.</p>`)}
         ${card('No phone app yet?', html`<p>It's free, with nothing to install from a store. Open this on your phone:</p><p class="address"><a href="${phoneApp().href}">${phoneApp().words}</a></p>`)}
       </div>
+      ${sources}
     </div>`);
 }

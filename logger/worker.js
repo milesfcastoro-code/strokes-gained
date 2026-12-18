@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '8031f7c61e23';
+const VERSION = 'aa24f35c4aa7';
 const FILES = {
   "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
   "style.css": "f0cc8a478e7b2a8df0112158b4b8d597c654b23648878c6d6018f35adf94fd8d",
@@ -16,10 +16,10 @@ const FILES = {
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "a178ad3911ec27fc96abd8a16cd7a7f7c5eca819763f9e1a1d9b221c2bae4694",
-  "screens.js": "96ddc3949feec6ebb36c3aed1183637e0e2e48015c42b853112b13b94ebe5e7d",
+  "screens.js": "1ee465b011ec7ee7e6383cca90c2e25421b715b28a7aeafe6cb6d214d819c0f7",
   "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
-  "words.js": "79c15eaddf40fc2e965553b25f0bb828edbdd480916ad9aecdde609a8fba3442",
+  "words.js": "5b82c8e381264124140d383205e7ee88d2a6902d142886fda95deea3d3508368",
   "../engine/index.js": "d18208f4357e73351ea0b988a199896bb2ef3d157c15ea536dc13ae95ac3172f",
   "../engine/expected.js": "61d8b8b361d937587e389b0fc95758c4de253347cb6c324effd928a93e8dacd0",
   "../engine/scoring.js": "481223a24c95f21896c7eb8e394c096883630b4f1cd776454507d8d5ff051ce2",
@@ -33,7 +33,7 @@ const FILES = {
   "../shared/draw.js": "ca7cb86fec2304506307c16def86d6eb1df8f2aee713a0980b57c4fa495e855b",
   "../shared/motion.js": "4e98c02318c0a348d2fac549151deb8f02f769a5f3f0dc6ad7e6d15ea36f2431",
   "../baseline/pga-tour-baseline.json": "78c0baa18341e7f630e699c6cd342e2227fc68e8741c86f26feb4f67fd48c526",
-  "../baseline/handicap-levels.json": "b0c7db7cc7a686816be208b8256c591da505645f5961416acda72b284f30e7d4"
+  "../baseline/handicap-levels.json": "222ccd061488989e5c9b1b27fb1df16dd8e99221bc08ba8848da85cd2b4ea20e"
 };
 
 const CACHE = `strokes-gained-${VERSION}`;

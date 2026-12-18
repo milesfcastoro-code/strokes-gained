@@ -49,4 +49,4 @@ From [OpenGolfAPI](https://opengolfapi.org) and © OpenStreetMap contributors, u
 - **Miles C**: the idea, the rules it follows and the design direction
 - **Claude**, Anthropic's AI: the code
 
-The Tour baseline comes from Mark Broadie, "Assessing Golfer Performance on the PGA TOUR," *Interfaces* 42(2), 2012. This project isn't connected to the PGA Tour.
+The Tour baseline comes from Mark Broadie, "Assessing Golfer Performance on the PGA TOUR," *Interfaces* 42(2), 2012. The handicap levels are our own estimates, worked out from his "Assessing Golfer Performance Using Golfmetrics" (2008) and the USGA's course rating formulas. This project isn't connected with him, the USGA or the PGA Tour.

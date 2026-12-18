@@ -39,7 +39,7 @@ export function lore({ everything, quiz, words }, detail) {
       ${tidbitCard(now, everything, { more: false })}
       ${card('Guess the number', guessing(now, everything, quiz), { sub: 'Pick an answer to see if you were right. A new three every day.', wide: 12 })}
       ${card("What it's worth", html`<ul class="tidbits">${worth.map((t) => html`<li>${t.text}</li>`)}</ul>`,
-        { sub: isEstimate(everything.level) ? `Three a day, worked out for ${whoIs(everything.level)}: an estimate built from published averages (Lou Stagner's Arccos tables and Broadie's Golfmetrics).` : 'Three a day, worked out from the PGA Tour baseline this app uses: more than eight million Tour shots, 2003 to 2010.', wide: 6 })}
+        { sub: isEstimate(everything.level) ? `Three a day, worked out for ${whoIs(everything.level)}: an estimate, from Mark Broadie's amateur research and the USGA's course rating formulas.` : 'Three a day, worked out from the PGA Tour baseline this app uses: more than eight million Tour shots, 2003 to 2010.', wide: 6 })}
       ${card('About your game', yours.length
         ? html`<ul class="tidbits">${yoursToday.map((t) => html`<li>${peek(t.text, t.text, t.shots)}</li>`)}</ul>
           ${now.eligible.length < 5 && html`<p class="caution">With ${plural(now.eligible.length, 'full round')}, these will move a lot as rounds come in.</p>`}`

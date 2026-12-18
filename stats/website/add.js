@@ -1,5 +1,5 @@
 import { card, html, plural } from '../desktop/ui.js';
-import { dropBox, exportSteps } from './welcome.js';
+import { dropBox, exportSteps, sources } from './welcome.js';
 export function add({ brought, allRounds, notes, examples, lasts, clearing, cleared }) {
   const something = allRounds.length + notes.length > 0;
   return html`<div class="grid">
@@ -14,5 +14,6 @@ export function add({ brought, allRounds, notes, examples, lasts, clearing, clea
         : html`<p class="buttons"><button class="button primary" data-do="saveBackup">Save a backup file</button><button class="button" data-do="clearEverything">Clear everything</button></p>`)}
       <p class="footnote" id="saved" role="status"></p>
       <p class="footnote">${lasts ? "Only this browser, on this computer, has these. Some browsers clear a site's data if you don't visit for a while (Safari does after about a week of use), so save a backup now and then. It holds everything, and opens here or in another browser." : "This browser isn't letting the site keep anything, so this is gone when you close the page."}</p>`, { wide: 5 })}
+    ${sources}
   </div>`;
 }

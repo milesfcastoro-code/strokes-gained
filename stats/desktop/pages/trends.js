@@ -4,7 +4,8 @@ import { icons } from '../art.js';
 import { showsAverage, trendChart } from '../charts.js';
 import { capital, card, chart, diverging, dot, early, empty, gain, html, parEarly, peek, plural, sg, shortDate, today, toPar, yesNo } from '../ui.js';
 import { changeMarks, trendLegend } from './overview.js';
-export function trends({ book, notes, filtered }, show = 'total', par = 3) {
+export function trends(app, show = 'total', par = 3) {
+  const { book, notes, filtered, panels } = app;
   const points = trend(book);
   const changes = notes.filter((n) => n.kind === 'change').sort((a, b) => b.date.localeCompare(a.date));
   const pick = (p) => (show === 'total' ? { value: p.total, rolling: p.rolling.total } : { value: p.byCategory[show], rolling: p.rolling.byCategory[show] });
@@ -21,6 +22,7 @@ export function trends({ book, notes, filtered }, show = 'total', par = 3) {
       <form data-form="change" class="inline"><label>Date<input type="date" name="date" value="${today()}" required></label><label class="grow">What changed<input name="text" placeholder="New putter" maxlength="120" required></label><button class="button primary">Add</button></form>
       ${changes.length ? html`<ul class="changes">${changes.map((n) => changeRow(n, book))}</ul>` : html`<p class="footnote">Nothing noted yet. Add a new club, a swing change or a new practice focus, and it's flagged on the chart above.</p>`}`, { sub: 'What you changed and when, so you can see whether it helped' })}
     </div>
+    ${panels.trends?.(app)}
   </div>`;
 }
 function parOverTime(book, notes, par, filtered) {

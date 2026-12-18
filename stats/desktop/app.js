@@ -114,7 +114,7 @@ export function draw({ keepPlace = false } = {}) {
     const everything = openBook(rounds, { level });
     const book = openBook(rounds, { ...since(filters.when), types: filters.types, course: filters.course, level });
     const filtered = book.entries.length < everything.entries.length;
-    const app = { ...data, ...home.extra?.(), words: home.words, yours: home.yours, level, quiz, penaltyBy, book, everything, allRounds: rounds, filtered, hours, session, gear, brought, allLeaks, allFindings, removed: rounds.filter((r) => r.archived).length };
+    const app = { ...data, ...home.extra?.(), words: home.words, yours: home.yours, panels: home.panels ?? {}, level, quiz, penaltyBy, book, everything, allRounds: rounds, filtered, hours, session, gear, brought, allLeaks, allFindings, removed: rounds.filter((r) => r.archived).length };
     body = home.first?.(name, app) ?? pages()[name](app, detail);
     if (body?.body !== undefined) ({ band: top, body } = body);
     alarmBox.hidden = true;

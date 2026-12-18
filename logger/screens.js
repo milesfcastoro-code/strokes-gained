@@ -21,7 +21,7 @@ import { isAndroid } from './offline.js';
 import { html } from './ui.js';
 import {
   ALL_CLUBS, capital, CLUB_NAMES, distanceOf, gain, gainClass, GROUNDS, LIE_NAMES, longDate, PENALTY_NAMES, plural, prettyDate, REPORT,
-  ROUND_TYPES, scoreName, spotName, statsSite, toPar, WINDS,
+  ROUND_TYPES, scoreName, SOURCES, spotName, statsSite, toPar, WINDS,
 } from './words.js';
 
 /** What to show. key tells one screen from the next, so moving between them starts at the top with fresh buttons. */
@@ -677,6 +677,7 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     ${sheetSection({ google, versions })}
     <section>${heading('With no signal')}<p class="hint">${offline?.ready ? 'Ready. The app is on this phone, so it opens and saves with no signal.' : "Not ready yet. Keep the app open with a signal until this says it's ready."}</p></section>
     <section>${heading('Your privacy')}<p class="hint">Your rounds stay on this phone unless you export them, or connect your Google Sheet, which then gets your saved rounds and nothing else. Finding a course sends only what you search for, never where you are, who you are or how you played.</p></section>
+    <section>${heading('Where the numbers come from')}<p class="hint">${SOURCES}</p></section>
     <p class="hint">Made by Miles C and Claude.</p>` };
 }
 

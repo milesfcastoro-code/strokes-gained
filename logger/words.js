@@ -29,6 +29,9 @@ export function statsSite(where = globalThis.location) {
   return `${host}${pathname}`.replace(/\/$/, '');
 }
 
+/** Where the numbers come from, on the phone and the website (SPEC.md R84). */
+export const SOURCES = "Strokes gained is measured against PGA Tour averages published by Mark Broadie (2012). The handicap levels are our own estimates, worked out from his amateur research (2008) and the USGA's course rating formulas. This app isn't connected with him, the USGA or the PGA Tour.";
+
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

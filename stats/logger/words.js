@@ -17,6 +17,7 @@ export function statsSite(where = globalThis.location) {
   const { host, pathname } = new URL('../stats/', where.href);
   return `${host}${pathname}`.replace(/\/$/, '');
 }
+export const SOURCES = "Strokes gained is measured against PGA Tour averages published by Mark Broadie (2012). The handicap levels are our own estimates, worked out from his amateur research (2008) and the USGA's course rating formulas. This app isn't connected with him, the USGA or the PGA Tour.";
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const MINUS = '−';
