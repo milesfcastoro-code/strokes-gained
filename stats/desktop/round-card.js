@@ -3,9 +3,9 @@ import { roundStory } from '../engine/stats.js';
 import { CARD, colours, pictureOf, roundCard as drawCard } from '../shared/draw.js';
 import { longDate } from './ui.js';
 export { CARD };
-const TOP = { band: '--picture-top', 'on-band': '--on-picture-top', 'on-band-2': '--on-picture-top-2' };
+const OWN = { band: '--picture-top', 'on-band': '--on-picture-top', 'on-band-2': '--on-picture-top-2', gained: '--picture-gained', lost: '--picture-lost', 'ink-2': '--picture-ink-2' };
 function inks() {
-  const style = getComputedStyle(document.documentElement), own = Object.entries(TOP).map(([name, from]) => [name, style.getPropertyValue(from).trim()]);
+  const style = getComputedStyle(document.documentElement), own = Object.entries(OWN).map(([name, from]) => [name, style.getPropertyValue(from).trim()]);
   return { ...colours(), ...Object.fromEntries(own.filter(([, colour]) => colour)) };
 }
 export const roundCard = (entry, level) => drawCard({

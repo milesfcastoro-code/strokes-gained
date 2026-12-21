@@ -138,8 +138,8 @@
 [data-row="where"] .card:not(.open) .leaks { flex: 1 1 auto; max-height: calc(6 * 86px); }
 .leak { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) 100px 72px 76px; align-items: center; gap: 0 14px; flex: 1 0 auto; width: 100%; min-height: 58px; padding: 0; border-bottom: 1px solid var(--rule); text-align: left; }
 .leak::before { content: ""; position: absolute; z-index: -1; inset: 13px -9px; border-radius: var(--c-mark); background: linear-gradient(98deg, transparent 0 .6%, var(--marker) 1.2% 98.8%, transparent 99.4%); transform: scaleX(0); transform-origin: left; transition: transform .34s var(--ease); pointer-events: none; }
-@media (hover: hover) { .leak:hover::before { transform: none; } .leak:hover .half i.loss { border-color: var(--ink); } }
-.leak:focus-visible::before { transform: none; }
+@media (hover: hover) { .leak:hover::before { transform: none; } .leak:hover { --loss: var(--loss-lit); } }
+.leak:focus-visible::before { transform: none; } .leak:focus-visible { --loss: var(--loss-lit); }
 .leak .name { padding-left: 17px; text-indent: -17px; font-size: var(--t-m); line-height: 1.25; }
 .leak .num { font-size: var(--t-l); line-height: 1; text-align: right; }
 .leak small { text-align: right; white-space: nowrap; }
@@ -448,6 +448,7 @@ main > .o-slip-place { margin-top: var(--row); }
 .buckets tr.none td { color: var(--ink-2); }
 .o-train > .pic { display: block; background: var(--paper); cursor: pointer; }
 .o-train > .pic .drill-art { display: block; width: 100%; height: 100%; }
+.drill-art .zone { fill: var(--ink); }
 .o-train > header { padding-bottom: 16px; }
 .o-train > .after { display: flex; align-items: center; }
 .o-train .practice > li { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 0; padding-block: 24px 22px; }

@@ -257,12 +257,7 @@ const pieces = {
     if (!beside) stage(place, 'o-slip-place');
   },
 };
-function hatching() {
-  if (document.getElementById('o-hatch')) return;
-  document.body.insertAdjacentHTML('beforeend', '<svg data-look aria-hidden="true" width="0" height="0" style="position:absolute"><defs><pattern id="o-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><line class="o-hatch-line" x1="2.5" y1="0" x2="2.5" y2="5"/></pattern></defs></svg>');
-}
 export function dress(name) {
-  hatching();
   document.body.dataset.page = name || 'overview';
   all('[data-row]').forEach((row) => stage(row));
   for (const piece of all('[data-piece]')) pieces[piece.dataset.piece]?.(piece);

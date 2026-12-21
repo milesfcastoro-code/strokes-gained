@@ -115,13 +115,13 @@ input::placeholder { font-weight: 400; color: var(--ink-2); opacity: 1; }
 .drawing .flag:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .drawing .stick { stroke: none; }
 .drawing .stick.gained { fill: var(--gain); }
-.drawing .stick.lost { fill: url(#o-hatch); stroke: var(--loss-edge); stroke-width: 1.5; }
+.drawing .stick.lost { fill: var(--loss); }
+.drawing .stick.told { --loss: var(--loss-lit); }
 .drawing .stick.even { fill: var(--rule-2); }
 .drawing .stick.latest { stroke: var(--ink); stroke-width: 2; }
 .drawing .stick.latest.gained { stroke: var(--rule-2); }
 .drawing .bar-back { fill: none; }
-.drawing .bar-back.told { fill: var(--marker); }
-.o-hatch-line { stroke: var(--hatch); stroke-width: 1; }
+.drawing .bar-back.told { fill: var(--marker); stroke: var(--marker); stroke-width: 6; }
 .drawing .bar-value { font-weight: 600; fill: var(--ink); }
 .drawing .bar-value.told { visibility: hidden; }
 .drawing polyline.trace { stroke: var(--ink); stroke-width: 2; }
@@ -135,7 +135,7 @@ input::placeholder { font-weight: 400; color: var(--ink-2); opacity: 1; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font: 600 var(--t-label)/1.35 var(--sans); letter-spacing: .015em; color: var(--ink-2); }
 .key { width: 11px; height: 11px; margin-right: 7px; border-radius: 0; flex: none; }
 .key.gain { background: var(--gain); }
-.key.loss { border: 1.5px solid var(--loss-edge); background: var(--hatching-small); }
+.key.loss { background: var(--loss); }
 .key.line { width: 18px; height: 2px; background: var(--ink); }
 .key.then, .key.now { border-radius: 50%; border: 1.5px solid var(--ink); }
 .key.now { background: var(--ink); }
@@ -149,7 +149,7 @@ input::placeholder { font-weight: 400; color: var(--ink-2); opacity: 1; }
 .half { display: flex; }
 .half:first-child { justify-content: flex-end; }
 .half i { display: block; height: 100%; min-width: 2px; }
-.half i.loss { border: 1.5px solid var(--loss-edge); border-right: 0; background: var(--hatching); }
+.half i.loss { background: var(--loss); }
 .half i.gain { background: var(--gain); }
 #tip { position: fixed; z-index: 70; pointer-events: none; display: grid; justify-items: center; gap: 4px; max-width: 280px; padding: 7px 11px 8px; border-radius: var(--c-tag); background: var(--paper); box-shadow: var(--lit), var(--contact), 0 10px 18px -6px rgb(var(--shade) / calc(var(--cast-a) * 1.1)); text-align: center; transform-origin: var(--point, 50%) 0; animation: tag-on .2s var(--deal); }
 #tip b { font: 440 var(--t-l)/1.05 var(--serif); font-variation-settings: "SOFT" 50; color: var(--ink); }
@@ -177,7 +177,7 @@ input::placeholder { font-weight: 400; color: var(--ink-2); opacity: 1; }
 .note::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ink); }
 .note.good, .note.bad, .note.warn { background: var(--paper-2); }
 .note.good::before { background: var(--lime); }
-.note.bad::before { width: 6px; background: var(--hatching-small); border-right: 1.5px solid var(--loss-edge); }
+.note.bad::before { width: 6px; background: var(--hatching); border-right: 1.5px solid var(--hatch-edge); }
 .caution { color: var(--ink); }
 #alarm { position: sticky; top: 0; z-index: 90; padding: 16px var(--edge); background: var(--cloth), var(--board); color: var(--on-board); font-size: var(--t-m); }
 #alarm p { color: var(--on-board); }
