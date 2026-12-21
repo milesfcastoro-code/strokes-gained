@@ -1,4 +1,5 @@
 import { at, draw, load, start, startOver } from '../desktop/app.js';
+import { look as table } from '../desktop/looks/table/look.js';
 import { html } from '../desktop/ui.js';
 import { add } from './add.js';
 import { openExamples } from './examples.js';
@@ -60,15 +61,15 @@ const doing = {
 };
 function notice(name) {
   if (examples) {
-    return html`<div class="notices"><div class="notice" role="note"><p><b>Example rounds.</b> A made-up golfer on made-up courses, to look around in.</p><span><a class="button" href="#/add">Add your own file</a><button class="button" data-do="stopLooking">Stop looking around</button></span></div></div>`;
+    return html`<div class="notices"><div class="notice" role="note"><div class="wrap"><p><b>Example rounds.</b> A made-up golfer on made-up courses, to look around in.</p><span><a href="#/add">Add your own file</a><button data-do="stopLooking">Stop looking around</button></span></div></div></div>`;
   }
   if (name === 'add' || empty) return '';
-  const said = [arrived && html`<div class="notice" role="status"><p><b>${arrived} added.</b> ${mine.lasts && "They're kept in this browser only."}</p></div>`,
-    !mine.lasts && html`<div class="notice" role="note"><p><b>Nothing will be kept.</b> This browser isn't letting the site store anything, maybe because the window is private. Your rounds are gone from here when you close the page.</p></div>`].filter(Boolean);
+  const said = [arrived && html`<div class="notice" role="status"><div class="wrap"><p><b>${arrived} added.</b> ${mine.lasts && "They're kept in this browser only."}</p></div></div>`,
+    !mine.lasts && html`<div class="notice" role="note"><div class="wrap"><p><b>Nothing will be kept.</b> This browser isn't letting the site store anything, maybe because the window is private. Your rounds are gone from here when you close the page.</p></div></div>`].filter(Boolean);
   return said.length > 0 && html`<div class="notices">${said}</div>`;
 }
 await start({
-  settings, words: WORDS, yours: { gear: ['green', 'range'] }, pages: { add }, forms: {}, doing, notice,
+  look: table, settings, words: WORDS, yours: { gear: ['green', 'range'] }, pages: { add }, forms: {}, doing, notice,
   async load() {
     const all = await here().load();
     empty = !all.rounds.length;

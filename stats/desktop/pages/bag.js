@@ -24,9 +24,9 @@ function tiles(b, hasTrackman) {
   const { trackman: t, headline: h, course } = b;
   const driver = t.clubs.find((c) => c.club === 'driver');
   const tile = (label, value, note) => html`<div class="tile"><span class="label">${label}</span><b>${value}</b><small>${note}</small></div>`;
-  const onCourse = tile('On the course', course.tagged || '–', course.any ? html`Tagged ${FROM[b.lie]} · ${course.count} with a distance${ring(courseEarly(b), 'tagged shots')}` : 'No shots with a club yet');
-  if (!hasTrackman) return html`<div class="tiles plain-tiles">${tile('Clubs', b.rows.length || '–', `With a shot ${FROM[b.lie]}`)}${onCourse}</div>`;
-  return html`<div class="tiles plain-tiles">
+  const onCourse = tile('On the course', course.tagged || '–', course.any ? html`Tagged ${FROM[b.lie]}\u00a0· ${course.count} with a distance${ring(courseEarly(b), 'tagged shots')}` : 'No shots with a club yet');
+  if (!hasTrackman) return html`<div class="tiles plain-tiles" data-piece="figures">${tile('Clubs', b.rows.length || '–', `With a shot ${FROM[b.lie]}`)}${onCourse}</div>`;
+  return html`<div class="tiles plain-tiles" data-piece="figures">
     ${tile('Clubs on TrackMan', h.clubs || '–', t.sessions ? `${plural(t.shots, 'shot')}, ${plural(t.sessions, 'session')} since ${shortDate(t.from)}` : t.latestEver ? `Last session ${shortDate(t.latestEver)}, over ${TRACKMAN_DAYS} days ago` : 'No sessions yet')}
     ${tile('Driver carry', driver?.carry != null ? html`${yards(driver.carry)}<i> yds</i>` : '–', driver ? html`${plural(driver.count, 'shot')} on TrackMan${ring(driver.thin)}` : 'No driver on TrackMan yet')}
     ${tile('Biggest gap', h.biggestGap ? html`${signed(h.biggestGap.yards)}<i> yds</i>` : '–', h.biggestGap ? `${nameOf(h.biggestGap.from)} to ${nameOf(h.biggestGap.to)}, by carry` : 'Needs two clubs on TrackMan')}
@@ -41,12 +41,12 @@ function gapCell(t) {
   if (t.gap.yards === null) return html`${dash}<small>no ${nameOf(t.gap.to)} yet</small>`;
   return html`${signed(t.gap.yards)}<small>to ${nameOf(t.gap.to)}</small>`;
 }
-const lieTabs = (lie, key) => html`<nav class="tabs" aria-label="Lie">${Object.entries(BAG_LIES).map(([id, name]) => html`<a href="#/bag${id === 'all' ? '' : `/${id}`}" ${id === lie ? html`aria-current="page"` : ''}>${name}</a>`)}${key && earlyKey()}</nav>`;
+const lieTabs = (lie, key) => html`<nav class="tabs" data-piece="tabs" aria-label="Lie">${Object.entries(BAG_LIES).map(([id, name]) => html`<a href="#/bag${id === 'all' ? '' : `/${id}`}" ${id === lie ? html`aria-current="page"` : ''}>${name}</a>`)}${key && earlyKey()}</nav>`;
 const scaleEnd = (rows) => {
   const longest = Math.max(0, ...rows.flatMap((r) => [r.trackman?.carry, r.trackman?.total, r.course.count ? r.course.yards : null]).filter((n) => n != null));
   return Math.max(100, Math.ceil((longest + 10) / 50) * 50);
 };
-function reach(r, end, from) {
+function reach(r, end, from, i) {
   const t = r.trackman, c = r.course;
   const carry = t?.carry ?? null, total = t?.total ?? null, about = c.count ? c.yards : null;
   const at = (n) => `${Math.min(100, (n / end) * 100).toFixed(2)}%`;
@@ -56,25 +56,26 @@ function reach(r, end, from) {
     about !== null && `On the course, ${from}: about ${yards(about)}, ${plural(c.count, 'shot')}`].filter(Boolean).join('|');
   return html`<td class="reach" ${carry !== null || about !== null ? html`data-tip="${tip}"` : ''}><div class="lane" aria-hidden="true">
     ${carry !== null && html`<span class="bar" data-grow="right" style="width:${at(reaches)}"><i style="width:${((carry / reaches) * 100).toFixed(2)}%"></i></span>`}
-    ${about !== null && html`<b class="ring" data-fade="2" style="left:${at(about)}"></b>`}</div></td>`;
+    ${about !== null && html`<b class="ring" data-fade="2" style="left:${at(about)};--i:${i}"></b>`}</div></td>`;
 }
 const reachKey = (hasTrackman) => html`<span class="reach-key">${hasTrackman && html`<span><i class="carry"></i>Carry</span><span><i class="total"></i>To total</span>`}<span><i class="ring"></i>On the course</span></span>`;
 function table(b, { withTrackman, withCourse, hasTrackman }) {
   const from = FROM[b.lie];
   const end = scaleEnd(b.rows);
   const marks = Array.from({ length: Math.floor(end / 100) + 1 }, (_, i) => i * 100);
-  return html`<table class="buckets bag-table" style="--step:${((50 / end) * 100).toFixed(3)}%">
+  return html`<table class="buckets bag-table ${withTrackman ? 'stacks' : ''}" data-from="TrackMan, off the mat" style="--step:${((50 / end) * 100).toFixed(3)}%">
     <thead>
       <tr class="groups"><th class="key">${reachKey(hasTrackman)}</th><th class="reach"></th>${withTrackman && html`<th colspan="5" scope="colgroup">TrackMan, off the mat</th>`}${withCourse && html`<th colspan="2" scope="colgroup">On the course, ${from}</th>`}</tr>
       <tr><th>Club</th><th class="reach"><div class="scale" aria-hidden="true">${marks.map((m) => html`<span style="left:${((m / end) * 100).toFixed(2)}%">${m}</span>`)}</div></th>${withTrackman && html`<th class="n start">Carry</th><th class="n">Total</th><th class="n">Gap to next</th><th>Left or right</th><th class="n">Shots</th>`}${withCourse && html`<th class="n start">About</th><th class="n">Shots</th>`}</tr>
     </thead>
-    <tbody>${b.rows.map((r) => {
+    <tbody>${b.rows.map((r, i) => {
       const t = r.trackman, c = r.course;
       const number = (n) => (n === null || n === undefined ? dash : yards(n));
-      return html`<tr><th scope="row">${r.label}</th>${reach(r, end, from)}
-        ${withTrackman && (t ? html`<td class="n start">${number(t.carry)}</td><td class="n">${number(t.total)}</td><td class="n">${gapCell(t)}</td><td class="side">${side(t)}</td><td class="n">${t.count}${ring(t.thin)}${t.partial > 0 && html`<small>${t.partial} partial left out</small>`}</td>`
-          : html`<td class="n start">${dash}</td><td class="n">${dash}</td><td class="n">${dash}</td><td class="side">${dash}</td><td class="n">${dash}</td>`)}
-        ${withCourse && html`<td class="n start">${c.count ? peek(yards(c.yards), `${r.label} ${from}, about ${yards(c.yards)} yards`, c.shots) : dash}</td><td class="n">${c.count ? html`${c.count}${ring(c.thin)}` : dash}</td>`}</tr>`;
+      const main = (n) => (n === null || n === undefined ? dash : html`<span class="num">${yards(n)}</span>`);
+      return html`<tr class="${t ? '' : 'no-mat'} ${withCourse && c.count ? '' : 'no-course'}" data-from="On the course, ${from}"><th scope="row">${r.label}</th>${reach(r, end, from, Math.min(i, 14))}
+        ${withTrackman && (t ? html`<td class="n start main" data-label="Carry">${main(t.carry)}</td><td class="n mat" data-label="Total">${number(t.total)}</td><td class="n mat" data-label="Gap to next">${gapCell(t)}</td><td class="side mat" data-label="Left or right">${side(t)}</td><td class="n mat" data-label="Shots">${t.count}${ring(t.thin)}${t.partial > 0 && html`<small>${t.partial} partial left out</small>`}</td>`
+          : html`<td class="n start main" data-label="Carry">${dash}</td><td class="n mat" data-label="Total">${dash}</td><td class="n mat" data-label="Gap to next">${dash}</td><td class="side mat" data-label="Left or right">${dash}</td><td class="n mat" data-label="Shots">${dash}</td>`)}
+        ${withCourse && html`<td class="n start about" data-label="About">${c.count ? peek(main(c.yards), `${r.label} ${from}, about ${yards(c.yards)} yards`, c.shots) : dash}</td><td class="n times" data-label="Shots">${c.count ? html`${c.count}${ring(c.thin)}` : dash}</td>`}</tr>`;
     })}</tbody></table>`;
 }
 function pads(b) {
@@ -94,10 +95,10 @@ export function bag({ everything, trackman = [], yours = {} }, detail) {
   const b = workOut(everything, trackman, { lie, today: today(), inBag: yours.bag?.clubs ?? null, names });
   const withTrackman = b.trackman.clubs.length > 0, withCourse = b.course.any;
   if (!b.rows.length && !b.trackman.latestEver) {
-    return html`<p class="lead bag-lead">Bag shows how far each club goes and where it finishes. It fills in from ${hasTrackman && 'TrackMan sessions and from '}rounds logged with a club on each full swing.</p>
-      <div class="grid">
-        ${hasTrackman && card('From TrackMan', yours.trackman.steps, { sub: 'Carry, total, the gap to the next club, and left or right.', wide: 6 })}
-        ${card('From the course', courseSteps, { sub: 'Where each club finishes, and about how far it goes from each lie.', wide: hasTrackman ? 6 : 12 })}
+    return html`<section class="card" data-piece="intro"><p>Bag shows how far each club goes and where it finishes. It fills in from ${hasTrackman && 'TrackMan sessions and from '}rounds logged with a club on each full swing.</p></section>
+      <div class="grid" data-row="steps">
+        ${hasTrackman && card('From TrackMan', yours.trackman.steps, { sub: 'Carry, total, the gap to the next club, and left or right.', wide: 6, piece: 'steps' })}
+        ${card('From the course', courseSteps, { sub: 'Where each club finishes, and about how far it goes from each lie.', wide: hasTrackman ? 6 : 12, piece: 'steps' })}
       </div>`;
   }
   const t = b.trackman;
@@ -111,11 +112,11 @@ export function bag({ everything, trackman = [], yours = {} }, detail) {
   const tableEarly = b.rows.some((r) => r.trackman?.thin || (r.course.count > 0 && r.course.thin));
   const padsEarly = b.rows.some((r) => padEarly(r.misses));
   return withBand(html`${tiles(b, hasTrackman)}${lieTabs(lie, tilesEarly(b))}`, html`
-    <div class="grid">
-      ${hasNumbers && card('Your bag', html`${table(b, { withTrackman, withCourse, hasTrackman })}${howTo([...notes, 'Early means fewer than 20 shots, so it can still move a lot.'], 'Where these numbers come from')}`, { sub: 'Yards', wide: 12, early: tableEarly ? 'shots' : undefined })}
-      ${withCourse && card('Where it finishes on the course', html`${pads(b)}${simplifiedNote(everything.entries)}${!b.course.misses.tagged && howTo([padNote(lie)])}`, { sub: `Your miss tags ${FROM[lie]}`, wide: 12, early: padsEarly ? 'tagged shots' : undefined })}
-      ${!withTrackman && hasTrackman && card('Add TrackMan', html`${t.latestEver ? html`<p class="footnote first">Your last session, ${shortDate(t.latestEver)}, is more than ${TRACKMAN_DAYS} days old, so it's left out.</p>` : ''}${yours.trackman.steps}`, { sub: 'Carry, total, the gap to the next club, and left or right come from TrackMan.', wide: noDistances ? 6 : 12 })}
-      ${!withCourse && card('Add the course', courseSteps, { sub: 'Where each club finishes, and about how far it goes from each lie.', wide: 12 })}
-      ${noDistances && card('Distances on the course', html`<p>None yet ${FROM[lie]}. With a club on every full swing, approaches fill this in. Drives need holes marked straight, which the phone asks on the tee.</p>`, { wide: withTrackman || !hasTrackman ? 12 : 6 })}
-    </div>`);
+    ${hasNumbers && html`<div class="grid" data-row="bag">${card('Your bag', html`${table(b, { withTrackman, withCourse, hasTrackman })}${howTo([...notes, 'Early means fewer than 20 shots, so it can still move a lot.'], 'Where these numbers come from')}`, { sub: 'Yards', wide: 12, piece: 'table', early: tableEarly ? 'shots' : undefined })}</div>`}
+    ${withCourse && html`<div class="grid" data-row="finishes">${card('Where it finishes on the course', html`${pads(b)}${simplifiedNote(everything.entries)}${!b.course.misses.tagged && howTo([padNote(lie)])}`, { sub: `Your miss tags ${FROM[lie]}`, wide: 12, piece: 'misses', early: padsEarly ? 'tagged shots' : undefined })}</div>`}
+    ${((!withTrackman && hasTrackman) || !withCourse || noDistances) && html`<div class="grid" data-row="steps">
+      ${!withTrackman && hasTrackman && card('Add TrackMan', html`${t.latestEver ? html`<p class="footnote first">Your last session, ${shortDate(t.latestEver)}, is more than ${TRACKMAN_DAYS} days old, so it's left out.</p>` : ''}${yours.trackman.steps}`, { sub: 'Carry, total, the gap to the next club, and left or right come from TrackMan.', wide: noDistances || !withCourse ? 6 : 12, piece: 'steps' })}
+      ${!withCourse && card('Add the course', courseSteps, { sub: 'Where each club finishes, and about how far it goes from each lie.', wide: withTrackman || !hasTrackman ? 12 : 6, piece: 'steps' })}
+      ${noDistances && card('Distances on the course', html`<p>None yet ${FROM[lie]}. With a club on every full swing, approaches fill this in. Drives need holes marked straight, which the phone asks on the tee.</p>`, { wide: withTrackman || !hasTrackman ? 12 : 6, piece: 'steps' })}
+    </div>`}`);
 }

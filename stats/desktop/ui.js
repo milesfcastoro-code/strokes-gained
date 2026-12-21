@@ -48,9 +48,17 @@ export function scoreMark(score, par) {
   const kind = d <= -2 ? 'under twice' : d === -1 ? 'under' : d === 1 ? 'over' : d >= 2 ? 'over twice' : '';
   return html`<span class="mark ${kind}" title="${scoreName(score, par)}">${score}</span>`;
 }
+const FROM = '\uE000', TO = '\uE001';
+export const key = (words) => `${FROM}${words}${TO}`;
+export const unmarked = (sentence) => sentence.replaceAll(FROM, '').replaceAll(TO, '');
+export const marked = (sentence) => html`${sentence.split(FROM).map((part, i) => {
+  if (!i) return part;
+  const [number, rest] = part.split(TO);
+  return html`<b>${number}</b>${rest}`;
+})}`;
 export const withBand = (band, body) => ({ band, body });
-export const card = (title, body, { sub, wide = 12, id, aside, kind = '', early: what } = {}) => html`
-  <section class="card w${wide} ${kind}" ${id ? html`id="${id}"` : ''}>
+export const card = (title, body, { sub, wide = 12, id, aside, kind = '', early: what, piece } = {}) => html`
+  <section class="card w${wide} ${kind}" ${id ? html`id="${id}"` : ''} ${piece ? html`data-piece="${piece}"` : ''}>
     ${title && html`<header><div>${what ? html`<div class="titled"><h2>${title}</h2>${earlyKey(what)}</div>` : html`<h2>${title}</h2>`}${sub && html`<p>${sub}</p>`}</div>${aside}</header>`}
     ${body}
   </section>`;

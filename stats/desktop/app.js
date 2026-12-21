@@ -1,7 +1,7 @@
 import { readIndex } from '../engine/handicap.js';
 import { DEFAULT_LEVEL, IdentityError, levelOf } from '../engine/index.js';
 import { group, openBook } from '../engine/stats.js';
-import { finish as finishMotion, reveal } from '../shared/motion.js';
+import { finish as finishCounting, reveal } from '../shared/motion.js';
 import { icons } from './art.js';
 import { DEFAULT_GEAR, DEFAULT_HOURS, GEAR } from './drills.js';
 import { bag } from './pages/bag.js';
@@ -16,7 +16,7 @@ import { savePicture } from './round-card.js';
 import { capital, chartAt, distanceOf, dot, forgetCharts, forgetShots, html, levelPicker, LIE_NAMES, plural, sg, shortDate, shotsBehind, today, yesNo } from './ui.js';
 export const at = (id) => document.getElementById(id);
 const page = at('page'), bar = at('bar'), band = at('band'), drawer = at('drawer'), tip = at('tip'), alarmBox = at('alarm');
-const NAV = [['', 'Overview', 'home'], ['rounds', 'Rounds', 'rounds'], ['stats', 'Stats', 'stats'], ['bag', 'Bag', 'bag'], ['trends', 'Trends', 'trends'], ['training', 'Training', 'training'], ['handicap', 'Handicap', 'handicap'], ['courses', 'Courses', 'courses'], ['lore', 'Clubhouse Lore', 'lore']];
+const NAV = [['', 'Overview'], ['rounds', 'Rounds'], ['stats', 'Stats'], ['bag', 'Bag'], ['trends', 'Trends'], ['training', 'Training'], ['handicap', 'Handicap'], ['courses', 'Courses'], ['lore', 'Clubhouse Lore']];
 const TITLES = { '': 'Overview', rounds: 'Rounds', stats: 'Stats', bag: 'Bag', trends: 'Trends', training: 'Training', handicap: 'Handicap', courses: 'Courses', lore: 'Clubhouse Lore', add: 'Add rounds' };
 const FILTERED = ['', 'rounds', 'stats', 'trends'];
 const ROUND_TYPES = ['tournament', 'casual', 'practice'];
@@ -28,7 +28,10 @@ let trendShown = 'total';
 let parShown = 3;
 let penaltyBy = 'part';
 let brought = null;
-let quiz = { guesses: {}, turn: 0 };
+const NO_GUESSES = { guesses: {}, turn: 0, fresh: null };
+let quiz = { ...NO_GUESSES };
+const LORE_SHUT = { fact: 0, wins: false, week: 0 };
+let loreUp = { ...LORE_SHUT };
 let allLeaks = false;
 let allFindings = false;
 let hours, gear;
@@ -58,7 +61,7 @@ export async function load() {
 }
 export function startOver() {
   filters = { ...NO_FILTERS };
-  [trendShown, parShown, penaltyBy, quiz, allLeaks, allFindings] = ['total', 3, 'part', { guesses: {}, turn: 0 }, false, false];
+  [trendShown, parShown, penaltyBy, quiz, loreUp, allLeaks, allFindings] = ['total', 3, 'part', { ...NO_GUESSES }, { ...LORE_SHUT }, false, false];
   readSettings();
 }
 export const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -70,23 +73,25 @@ function since(when) {
   return { from: [from.getFullYear(), from.getMonth() + 1, from.getDate()].map((n) => String(n).padStart(2, '0')).join('-') };
 }
 const menu = (name) => {
-  const other = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark';
+  const other = modeNow() === 'dark' ? 'Day' : 'Night';
   return html`<nav class="menu" aria-label="Pages"><a class="wordmark" href="#/" aria-label="Strokes gained, the Overview">${icons.mark}<span>Strokes gained</span></a>
-  <ul>${NAV.filter(([id]) => id in pages()).map(([id, words, icon]) => html`<li><a href="#/${id}" ${id === name ? html`aria-current="page"` : ''}>${icons[icon]}<span>${words}</span></a></li>`)}</ul>
-  <div class="add"><button class="mode" data-do="mode" data-to="${other}" aria-label="Switch to ${other} mode" title="Switch to ${other} mode">${other === 'light' ? icons.sun : icons.moon}</button><a class="button bright" href="#/add" ${name === 'add' ? html`aria-current="page"` : ''}>${icons.add}Add rounds</a>${data.lastPhoneFile && html`<small><span class="long">Last from the </span><span class="phone">phone</span>: ${shortDate(today(new Date(data.lastPhoneFile)))}</small>`}</div></nav>`;
+  <ul>${NAV.filter(([id]) => id in pages()).map(([id, words]) => html`<li><a href="#/${id}" ${id === name ? html`aria-current="page"` : ''}>${words}</a></li>`)}</ul>
+  <div class="add"><button class="mode" data-do="mode" aria-label="Switch to ${other.toLowerCase()}" title="Switch to ${other.toLowerCase()}">${other}</button><a class="button bright" href="#/add" ${name === 'add' ? html`aria-current="page"` : ''}>${icons.plus}<span>Add rounds</span></a>${data.lastPhoneFile && html`<small><span class="long">Last from the </span><span class="phone">phone</span>: ${shortDate(today(new Date(data.lastPhoneFile)))}</small>`}</div></nav>`;
 };
+let asked = null;
+const modeNow = () => asked ?? document.documentElement.dataset.mode;
 const darkMac = matchMedia('(prefers-color-scheme: dark)');
 darkMac.addEventListener('change', () => {
-  if (!home || home.settings.get('mode')) return;
+  if (!home || asked || home.settings.get('mode')) return;
   document.documentElement.dataset.mode = darkMac.matches ? 'dark' : 'light';
   draw({ keepPlace: true });
 });
-const RISING = ['.card', '.tiles', '.tile', '.parcol', '.parline > div', '.leak', '.findings li', '.practice li', '.latest', 'tbody tr', '.drill', '.session', '.steps li',
-  '.on-course li', '.results li', '.history li', '.tidbits li', '.question', '.shotrow', '.counts > div', '.form-row', '.changes li', '.pad',
-  '.picks li', '.how-to li', '.train', '.cardview', '.card > :not(header)', '> .footnote'].map((piece) => `main ${piece}`).join(', ');
-const ENTERING = 'main .card, main .tiles';
 let revealed = null;
 const numbersShown = () => new Map([...document.querySelectorAll('[data-count][data-key]')].map((n) => [n.dataset.key, n.dataset.count]));
+function finishMotion() {
+  finishCounting();
+  home?.look?.finish();
+}
 const pages = () => ({
   '': overview,
   rounds: (app, detail) => (detail ? roundPage(app, detail) : roundList(app)),
@@ -114,7 +119,7 @@ export function draw({ keepPlace = false } = {}) {
     const everything = openBook(rounds, { level });
     const book = openBook(rounds, { ...since(filters.when), types: filters.types, course: filters.course, level });
     const filtered = book.entries.length < everything.entries.length;
-    const app = { ...data, ...home.extra?.(), words: home.words, yours: home.yours, panels: home.panels ?? {}, level, quiz, penaltyBy, book, everything, allRounds: rounds, filtered, hours, session, gear, brought, allLeaks, allFindings, removed: rounds.filter((r) => r.archived).length };
+    const app = { ...data, ...home.extra?.(), words: home.words, yours: home.yours, panels: home.panels ?? {}, level, quiz, lore: loreUp, penaltyBy, book, everything, allRounds: rounds, filtered, hours, session, gear, brought, allLeaks, allFindings, removed: rounds.filter((r) => r.archived).length };
     body = home.first?.(name, app) ?? pages()[name](app, detail);
     if (body?.body !== undefined) ({ band: top, body } = body);
     alarmBox.hidden = true;
@@ -125,23 +130,23 @@ export function draw({ keepPlace = false } = {}) {
     page.replaceChildren();
     return;
   }
-  const inside = (Boolean(detail) && name !== 'stats' && name !== 'lore' && name !== 'bag') || home.inside?.(name);
+  const inside = (Boolean(detail) && name !== 'stats' && name !== 'bag') || name === 'lore' || home.inside?.(name);
   bar.innerHTML = html`<div class="wrap">${menu(name)}</div>`;
-  band.innerHTML = html`<div class="wrap">${home.notice?.(name)}${!inside && html`<div class="head"><div class="title"><h1>${TITLES[name]}</h1>${levelPicker(level)}</div>${FILTERED.includes(name) && filterRow()}</div>`}${top}</div>`;
+  band.innerHTML = html`${home.notice?.(name)}<div class="wrap">${!inside && html`<div class="head"><div class="title"><h1>${TITLES[name]}</h1>${levelPicker(level)}</div>${FILTERED.includes(name) && filterRow()}</div>`}${top}</div>`;
   page.innerHTML = html`${body}`;
   document.title = name ? `${TITLES[name]} · Strokes gained` : 'Strokes gained';
+  const here = name === 'lore' ? name : location.hash, again = revealed === here;
+  revealed = here;
+  home.look?.dress({ page: name, again });
   drawCharts();
   window.scrollTo(0, place);
-  if (revealed !== location.hash) {
-    revealed = location.hash;
-    reveal(document.body, { glide: RISING, enter: ENTERING });
-  } else {
-    for (const number of document.querySelectorAll('[data-count][data-key]')) {
-      const was = before.get(number.dataset.key);
-      if (was !== undefined && was !== number.dataset.count) number.dataset.from = was;
-    }
-    reveal(document.body, { moved: true, glide: RISING });
+  home.look?.settle({ page: name, again, here, up: showFact });
+  if (!again) return;
+  for (const number of document.querySelectorAll('[data-count][data-key]')) {
+    const was = before.get(number.dataset.key);
+    if (was !== undefined && was !== number.dataset.count) number.dataset.from = was;
   }
+  reveal(document.body, { moved: true });
 }
 function filterRow() {
   const { rounds } = data;
@@ -154,10 +159,19 @@ function filterRow() {
     <select data-do="filter" name="course" aria-label="Course">${option('', 'All courses', filters.course)}${courses.map((c) => option(c, c, filters.course))}</select>
   </div>`;
 }
+function more(slides) {
+  const past = slides.scrollLeft > 2, ahead = slides.scrollLeft < slides.scrollWidth - slides.clientWidth - 2;
+  slides.dataset.more = [past && 'left', ahead && 'right'].filter(Boolean).join(' ');
+}
 function drawCharts() {
   for (const box of document.querySelectorAll('.chart')) {
     const { draw: drawOne, data } = chartAt(Number(box.dataset.chart));
-    box.innerHTML = drawOne(data, Math.max(280, Math.floor(box.clientWidth)));
+    box.innerHTML = drawOne(data, Math.max(240, Math.floor(box.clientWidth)));
+    const { shown, of } = box.querySelector('.shown')?.dataset ?? {};
+    const words = box.parentElement.querySelector('.latest-of');
+    if (words) words.textContent = shown < Number(of) ? `, latest ${shown} of ${of}` : '';
+    const slides = box.querySelector('.slides');
+    if (slides) { slides.scrollLeft = slides.scrollWidth; more(slides); slides.addEventListener('scroll', () => more(slides), { passive: true }); }
   }
 }
 let resizing, wide = Math.round(document.body.getBoundingClientRect().width);
@@ -211,32 +225,81 @@ function closeDrawer() {
   drawer.hidden = true;
   if (cameFrom?.isConnected) cameFrom.focus();
 }
+let told = [];
 function showTip(mark, x, y) {
   const [first, ...rest] = mark.dataset.tip.split('|');
-  tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: first }), ...rest.map((words) => Object.assign(document.createElement('span'), { textContent: words })));
-  tip.hidden = false;
+  if (tip.hidden || tip.dataset.says !== mark.dataset.tip) {
+    tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: first }), ...rest.map((words) => Object.assign(document.createElement('span'), { textContent: words })));
+    tip.dataset.says = mark.dataset.tip;
+    tip.hidden = false;
+    pickOut(mark);
+  }
   const box = tip.getBoundingClientRect();
-  tip.style.left = `${Math.max(8, Math.min(innerWidth - box.width - 8, x - box.width / 2))}px`;
-  tip.style.top = `${y - box.height - 14 < 8 ? y + 18 : y - box.height - 14}px`;
+  const stick = told.find((e) => e.classList.contains('stick'))?.getBoundingClientRect();
+  const under = stick ? told.some((e) => e.dataset.grow === 'down') : y - box.height - 14 < 8;
+  const at = stick ? [stick.x + stick.width / 2, under ? stick.bottom + 7 : stick.top - box.height - 7] : [x, under ? y + 18 : y - box.height - 14];
+  const left = Math.max(8, Math.min(document.documentElement.clientWidth - box.width - 8, at[0] - box.width / 2));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${at[1]}px`;
+  tip.style.setProperty('--point', `${Math.max(12, Math.min(box.width - 12, at[0] - left))}px`);
+  tip.classList.toggle('over', !under);
 }
-const hideTip = () => { tip.hidden = true; };
-document.addEventListener('pointermove', (event) => {
-  const mark = event.target.closest?.('[data-tip]');
-  if (mark) showTip(mark, event.clientX, event.clientY);
+function pickOut(mark) {
+  for (const e of told) e.classList.remove('told');
+  told = mark?.dataset.bar === undefined ? [] : [...mark.closest('svg').querySelectorAll(`[data-of="${mark.dataset.bar}"]`)];
+  for (const e of told) e.classList.add('told');
+}
+const hideTip = () => { if (tip.hidden) return; tip.hidden = true; pickOut(null); };
+let pointer = null;
+function tipAt(x, y, at = document.elementFromPoint(x, y)) {
+  const mark = at?.closest?.('[data-tip]');
+  if (mark) showTip(mark, x, y);
   else hideTip();
-});
+}
+document.addEventListener('pointermove', (event) => { pointer = [event.clientX, event.clientY]; tipAt(...pointer, event.target); });
+addEventListener('scroll', () => {
+  if (tip.hidden) return;
+  if (pointer) return tipAt(...pointer);
+  const mark = document.activeElement.closest('[data-tip]');
+  if (!mark) return hideTip();
+  const box = mark.getBoundingClientRect();
+  showTip(mark, box.x + box.width / 2, box.y);
+}, { passive: true, capture: true });
 document.addEventListener('focusin', (event) => {
   const mark = event.target.closest?.('[data-tip]');
   if (!mark || !mark.matches(':focus-visible')) return;
   const box = mark.getBoundingClientRect();
+  pointer = null;
   showTip(mark, box.x + box.width / 2, box.y);
 });
 document.addEventListener('focusout', hideTip);
+document.addEventListener('keydown', (event) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key], bar = event.target.closest?.('.hit[data-bar]');
+  if (!step || !bar) return;
+  event.preventDefault();
+  const all = [...bar.closest('svg').querySelectorAll('.hit[data-bar]')], next = all[all.indexOf(bar) + step];
+  if (!next) return;
+  [bar.tabIndex, next.tabIndex] = [-1, 0];
+  next.focus();
+});
 const newId = (date) => `note-${date}-${Math.random().toString(36).slice(2, 8)}`;
 async function saveNote(note, { id = newId(note.date), baseVersion = 0 } = {}) {
   await home.saveNote(id, note, baseVersion);
   await load();
   draw({ keepPlace: true });
+}
+function drawAnd(next) {
+  draw({ keepPlace: true });
+  document.querySelector(next)?.focus({ preventScroll: true });
+}
+function showFact(to) {
+  loreUp.fact = to;
+  document.querySelectorAll('.fact').forEach((fact, i) => {
+    fact.classList.toggle('on', i === to);
+    fact.inert = i !== to;
+    if (i === to) fact.removeAttribute('aria-hidden'); else fact.setAttribute('aria-hidden', 'true');
+  });
+  document.querySelectorAll('.dates button').forEach((day, i) => (i === to ? day.setAttribute('aria-current', 'true') : day.removeAttribute('aria-current')));
 }
 async function bringIn(file) {
   if (!file) return;
@@ -258,15 +321,29 @@ const forms = {
   },
 };
 const doing = {
-  mode: ({ to }) => {
-    keep('mode', to);
-    document.documentElement.dataset.mode = to;
-    draw({ keepPlace: true });
+  mode: () => {
+    asked = modeNow() === 'dark' ? 'light' : 'dark';
+    keep('mode', asked);
+    const turnOver = () => { document.documentElement.dataset.mode = asked; draw({ keepPlace: true }); };
+    if (home.look) home.look.turn(asked, turnOver); else turnOver();
   },
   go: ({ to }) => { location.hash = to; },
   peek: ({ n }) => openDrawer(Number(n)),
-  guess: ({ question, pick }) => { quiz.guesses = { ...quiz.guesses, [question]: Number(pick) }; draw({ keepPlace: true }); },
-  moreGuesses: () => { quiz = { guesses: {}, turn: quiz.turn + 1 }; draw({ keepPlace: true }); },
+  guess: ({ question, pick }) => { quiz = { ...quiz, guesses: { ...quiz.guesses, [question]: Number(pick) }, fresh: question }; drawAnd(`[data-question="${question}"] .reveal`); quiz.fresh = null; },
+  askAgain: ({ question }) => { const { [question]: _, ...rest } = quiz.guesses; quiz = { ...quiz, guesses: rest, fresh: question }; drawAnd(`.option[data-question="${question}"]`); quiz.fresh = null; },
+  moreGuesses: () => { quiz = { ...NO_GUESSES, turn: quiz.turn + 1 }; drawAnd('.option'); },
+  week: ({ by }, button) => {
+    loreUp = { ...loreUp, week: Number(by) ? loreUp.week + Number(by) : 0, fact: 0 };
+    const again = button.matches('[data-by="0"]') ? '[data-by="-1"]' : `[data-by="${by}"]`;
+    if (!home.look?.week?.(Number(by), () => drawAnd(again))) drawAnd(again);
+  },
+  fact: ({ to }, button) => {
+    const from = loreUp.fact;
+    if (Number(to) === from) return;
+    if (!home.look?.leaf({ from, to: Number(to) })) showFact(Number(to));
+    if (button.matches('.next')) document.querySelector('.fact.on .next')?.focus({ preventScroll: true });
+  },
+  allWins: (_, button) => { loreUp.wins = !loreUp.wins; button.closest('.card').classList.toggle('open', loreUp.wins); button.setAttribute('aria-expanded', yesNo(loreUp.wins)); },
   closeDrawer,
   allLeaks: (_, button) => { allLeaks = !allLeaks; button.closest('.card').classList.toggle('open', allLeaks); button.setAttribute('aria-expanded', yesNo(allLeaks)); },
   allFindings: (_, button) => { allFindings = !allFindings; button.closest('.card').classList.toggle('open', allFindings); button.setAttribute('aria-expanded', yesNo(allFindings)); },
@@ -332,13 +409,18 @@ function moved() {
   home.moved?.();
   const stay = shown === 'lore' && route()[0] === 'lore';
   shown = route()[0];
+  if (shown === 'lore') loreUp = stay ? { ...LORE_SHUT, week: loreUp.week, fact: loreUp.fact } : { ...LORE_SHUT };
+  const picking = document.activeElement?.matches('.months button');
   draw({ keepPlace: stay });
+  if (!stay) return;
+  if (picking) document.querySelector('.months [aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 export const settled = () => !document.querySelector('form :focus') && !home.busy?.();
 const refresh = async () => { if (document.visibilityState === 'visible' && settled()) { await load(); draw({ keepPlace: true }); } };
 export async function start(where) {
   home = where;
   readSettings();
+  await home.look?.ready;
   window.addEventListener('hashchange', moved);
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });

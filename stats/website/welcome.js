@@ -1,5 +1,5 @@
 import { icons } from '../desktop/art.js';
-import { card, html, plural, shortDate, withBand } from '../desktop/ui.js';
+import { card, html, plural, shortDate } from '../desktop/ui.js';
 import { SOURCES } from '../logger/words.js';
 import { phoneApp } from './words.js';
 const clashName = (c) => (c.kind === 'course' ? `${c.course}${c.tees ? `, ${c.tees} tees` : ''}` : `the round at ${c.course || 'a course with no name'} on ${shortDate(c.date)}`);
@@ -29,19 +29,22 @@ export const exportSteps = html`<ol class="how-to">
   <li>Send the file to this computer. AirDrop it to a Mac, or email it to yourself.</li>
   <li>Drop it in the box. Next time, export again and drop the new file in: only what's new is added.</li>
 </ol>`;
-export const sources = card('Where the numbers come from', html`<p>${SOURCES}</p>`);
+export const sources = (wide = 12) => card('Where the numbers come from', html`<p>${SOURCES}</p>`, { wide, piece: 'sources' });
 export function welcome({ brought, lasts }) {
-  return withBand(html`<div class="welcome">
-    <h1>See where your strokes go</h1>
-    <p>Log your rounds in the Strokes gained phone app, then see every part of your game here: which shots cost you, which ones win strokes, and what to practice next.</p>
-  </div>`, html`
-    <div class="grid">
-      ${card('Add your rounds', html`${dropBox(brought)}${exportSteps}`, { wide: 7 })}
-      <div class="w5 stack">
-        ${card('Just looking?', html`<p>Look around with made-up rounds by a made-up golfer. Nothing you do there is kept.</p><p class="buttons"><button class="button primary" data-do="lookAround">Look around with example rounds</button></p>`)}
-        ${card('Your rounds stay with you', html`<p>The file is read here, in your browser, and ${lasts ? 'kept only in this browser on this computer' : 'gone when you close the page, since this browser is not letting the site store anything'}. It isn't uploaded, and there are no accounts or tracking.</p>`)}
-        ${card('No phone app yet?', html`<p>It's free, with nothing to install from a store. Open this on your phone:</p><p class="address"><a href="${phoneApp().href}">${phoneApp().words}</a></p>`)}
-      </div>
-      ${sources}
-    </div>`);
+  return html`
+    <div class="grid" data-row="door">
+      <section class="w6 welcome" data-piece="welcome">
+        <h1>See where your strokes go</h1>
+        <p>Log your rounds in the Strokes gained phone app, then see every part of your game here: which shots cost you, which ones win strokes, and what to practice next.</p>
+      </section>
+      ${card('Add your rounds', html`<div class="inside">${dropBox(brought)}
+        <p class="buttons"><button class="button primary" data-do="lookAround">Look around with example rounds ${icons.go}</button></p>
+        <p class="aside"><b>Just looking?</b> Look around with made-up rounds by a made-up golfer. Nothing you do there is kept.</p>
+        ${exportSteps}
+        <p class="promise"><b>Your rounds stay with you</b> The file is read here, in your browser, and ${lasts ? 'kept only in this browser on this computer' : 'gone when you close the page, since this browser is not letting the site store anything'}. It isn't uploaded, and there are no accounts or tracking.</p></div>`, { wide: 6, piece: 'file' })}
+    </div>
+    <div class="grid" data-row="more">
+      ${card('No phone app yet?', html`<p>It's free, with nothing to install from a store. Open this on your phone:</p><p class="address"><a href="${phoneApp().href}">${phoneApp().words}</a></p>`, { wide: 4, piece: 'phone-app' })}
+      ${sources(8)}
+    </div>`;
 }

@@ -228,6 +228,7 @@ export function weekPlan(leaks, { hours = DEFAULT_HOURS, gear = DEFAULT_GEAR } =
 const categoryOfDrill = (drill) => drill.keeps ?? { putt: 'putting', approach: 'approach', tee: 'offTheTee', around: 'aroundTheGreen' }[drill.leaks[0].split('-')[0]];
 function sessionsOf(blocks, hours) {
   const places = Object.keys(PLACES).map((place) => ({ place, blocks: blocks.filter((b) => b.drill.place === place) })).filter((p) => p.blocks.length);
+  if (!places.length) return [];
   for (const p of places) Object.assign(p, { minutes: total(p.blocks, (b) => b.minutes), count: 1 });
   const wanted = Math.max(places.length, Math.min(7, Math.round(hours / 1.25)));
   for (let n = places.length; n < wanted; n++) places.reduce((a, b) => (b.minutes / b.count > a.minutes / a.count ? b : a)).count += 1;

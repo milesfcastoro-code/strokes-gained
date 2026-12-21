@@ -9,6 +9,7 @@ import {
 } from '../engine/index.js';
 import { openBook, perRound, roundStory } from '../engine/stats.js';
 import { roundCard, storyLine } from '../shared/draw.js';
+import { cardColours } from './card.js';
 import * as icons from './icons.js';
 import { arrow } from './icons.js';
 import {
@@ -24,13 +25,16 @@ import {
   ROUND_TYPES, scoreName, SOURCES, spotName, statsSite, toPar, WINDS,
 } from './words.js';
 
+/** The screens in the site's new look (logger/look.css). The ones used during a round keep their own. */
+const PAPER = new Set(['home', 'round', 'rounds', 'courses', 'course', 'handicap', 'settings']);
+
 /** What to show. key tells one screen from the next, so moving between them starts at the top with fresh buttons. */
 export function screen(state) {
   const page = SCREENS[state.screen](state);
   const key = state.screen === 'hole' && !state.edit ? `hole-${state.draft.at}-${phaseShown(state.draft)}` : state.screen === 'tour' ? `tour-${state.tour.at}` : state.screen;
   return html`
     ${state.trouble && html`<p class="trouble" role="alert">${state.trouble}</p>`}
-    <main class="screen ${page.kind ?? 'scroll'}" data-key="${key}">${page.body}</main>
+    <main class="screen ${page.kind ?? 'scroll'}${PAPER.has(state.screen) ? ' paper' : ''}" data-key="${key}">${page.body}</main>
     ${state.sheet && html`<div class="shade" data-do="closeSheet"></div><section class="sheet" role="dialog" aria-modal="true" data-key="sheet-${state.sheet.name}">${SHEETS[state.sheet.name](state)}</section>`}
     ${state.toast && html`<p class="toast" role="status">${state.toast}</p>`}`;
 }
@@ -534,7 +538,7 @@ function round({ openRound: saved, settings }) {
     ${saved.simplified && html`<p class="hint">${SIMPLIFIED} Logged in Simplified mode: every shot's lie and distance, and a club only off the tee, with no miss tags.</p>`}
     ${categoryBars(rows, 'Left of the line is strokes lost, right is gained. One round is a small sample.')}
     ${story.length > 0 && html`<section class="story">${heading('Round story', 'Strokes gained building up hole by hole')}<div class="plot">${storyLine(story)}</div></section>
-    <section class="picture"><div class="thumb">${roundCard({ round: saved, result, story, categories: Object.entries(CATEGORIES), date: longDate(saved.date), level })}</div>
+    <section class="picture"><div class="thumb">${roundCard({ round: saved, result, story, categories: Object.entries(CATEGORIES), date: longDate(saved.date), level }, cardColours())}</div>
       <div class="grow"><b>Round card</b><small>One picture of the round, to save or send</small>${button('shareCard', html`${icons.SHARE}<span>Save image</span>`, { kind: 'big' })}</div></section>`}
     ${saved.note && html`<section class="note"><p>${saved.note}</p></section>`}
     <section>${heading('Hole by hole', 'Tap one to see its shots')}<div class="list">${result.holes.map((h) => holeDetail(h))}</div></section>

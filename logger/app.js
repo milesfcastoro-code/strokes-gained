@@ -4,7 +4,7 @@
 import { courseTees, coursesNear, doubts, lengthOf, mergeCourse, readRating, searchCourses, swapNines } from '../engine/find-course.js';
 import { courseOfRound, ratingToKeep, readIndex } from '../engine/handicap.js';
 import { findWarnings, levelOf, scoreRound } from '../engine/index.js';
-import { pictureOf } from '../shared/draw.js';
+import { pictureOfCard } from './card.js';
 import { finish as finishMotion, glide, reveal } from '../shared/motion.js';
 import { exportName, makeExport, onlyRound, readExport } from './backup.js';
 import { keyOf, post, readConnection, SheetError, sendWaiting, waitingOf } from './google-sheet.js';
@@ -73,7 +73,7 @@ function readyCard() {
   if (!card || cardPicture?.key === key) return;
   const making = { key, file: null };
   cardPicture = making;
-  pictureOf(card).then(
+  pictureOfCard(card).then(
     (png) => { making.file = new File([png], `${state.openRound.id}.png`, { type: 'image/png' }); },
     () => { if (cardPicture === making) cardPicture = null; }, // made again on the tap instead
   );
@@ -689,7 +689,7 @@ const taps = {
   async shareCard() {
     // Nearly always ready (readyCard), so nothing is waited for between the tap and the share sheet.
     const ready = cardPicture?.key === cardKey() && cardPicture.file;
-    const file = ready || new File([await pictureOf(app.querySelector('.roundcard'))], `${state.openRound.id}.png`, { type: 'image/png' });
+    const file = ready || new File([await pictureOfCard(app.querySelector('.roundcard'))], `${state.openRound.id}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });

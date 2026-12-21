@@ -1,22 +1,28 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'aa24f35c4aa7';
+const VERSION = 'e587c7014489';
 const FILES = {
-  "index.html": "62bc5610e3f960ead1b6ad63f72b7a625052e572a2e0a7ffe80d99311ff37f6a",
+  "index.html": "9dbab133271fb037406374f3ba4751c764ccf208a7fc9b9118e8f6b2c952d9be",
   "style.css": "f0cc8a478e7b2a8df0112158b4b8d597c654b23648878c6d6018f35adf94fd8d",
+  "look.css": "9a9f2ee73f9bf2738c8ef27ee429eba7d6441a5ee0f40d51009851a03594b336",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
+  "fonts/fraunces.woff2": "700201994fadcc9632a6e958071872e3b8b385b9d764aaba55fa03ef174e52f2",
+  "fonts/fraunces-OFL.txt": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
+  "fonts/instrument-sans.woff2": "19f8ec3200550a11859c7e52d7378354bf71bc6dd0441fdde79b9a660513f5e4",
+  "fonts/instrument-sans-OFL.txt": "9e27a72ed30eb49a08678f6a5d6ed98ec7ba5368f541637ee0683ec9134ef966",
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "a9b0981434685d745ec4337bdc62b75ee4b68896a0e06ed5a1342250ef951c3a",
+  "app.js": "194a0068bb5e0311dc74b8e82963c2c65d80a8d215eb14de59d4a2992593707c",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
+  "card.js": "e8e50cf327b4c0a48dc33fdf65ac58a5dfb201348b50e49187d10121406114a8",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
   "google-sheet.js": "93770fcc7242669ece91d1f922dfc29f1a65fc2180e9fe5f516f4e3402b2df28",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "a178ad3911ec27fc96abd8a16cd7a7f7c5eca819763f9e1a1d9b221c2bae4694",
-  "screens.js": "1ee465b011ec7ee7e6383cca90c2e25421b715b28a7aeafe6cb6d214d819c0f7",
+  "screens.js": "73a8cfed4bfcdde3a596651043af1eb81a4f6dec9b4b5f9932ba1a8ca9b9e2ae",
   "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
   "words.js": "5b82c8e381264124140d383205e7ee88d2a6902d142886fda95deea3d3508368",
