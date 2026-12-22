@@ -50,7 +50,7 @@ export function finish() {
 let week = null;
 const MOVES = 'o-week';
 const within = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
-const EDGE_ON = 'cubic-bezier(.5, 0, .9, .5)', ROUND = 'cubic-bezier(.2, .7, .2, 1)';
+const OVER = 640;
 const DRAG = 150;
 export function stackWeek() {
   const row = document.querySelector('[data-row="history"]'), cards = [...document.querySelectorAll('.week-facts > .fact')];
@@ -66,16 +66,20 @@ function holdTitle(title) {
   shown.append(...title.childNodes);
   title.append(shown);
 }
-function turnTo(to, side = 1, from = 0) {
+function turnOver(card, next, side, from = 0, speed = 0) {
+  const left = 180 - Math.abs(from), duration = Math.max(360, OVER * left / 180);
+  const easing = from ? `cubic-bezier(.3, ${within(0.3 * speed * duration / left).toFixed(3)}, .35, 1)` : getComputedStyle(root).getPropertyValue('--over').trim() || 'ease-in-out';
+  const go = (what, a, b) => what.animate([{ transform: `rotateY(${a}deg)` }, { transform: `rotateY(${b}deg)` }], { duration, easing, id: MOVES }).finished.catch(() => {});
+  go(next, from + side * 180, 0);
+  return go(card, from, side * -180);
+}
+function turnTo(to, side = 1, from = 0, speed = 0) {
   const { cards } = week, card = cards[week.up], next = cards[to];
   week.up = to;
   week.told?.(to);
   if (still() || card === next) return;
-  const first = Math.max(90, 260 * (1 - Math.abs(from) / 90));
   card.classList.add('o-going');
-  card.animate([{ transform: `rotateY(${from}deg)` }, { transform: `rotateY(${side * -90}deg)` }], { duration: first, easing: EDGE_ON, id: MOVES })
-    .finished.catch(() => {}).then(() => card.classList.remove('o-going'));
-  next.animate([{ transform: `rotateY(${side * 90}deg)` }, { transform: `rotateY(${side * 90}deg)`, offset: first / (first + 340) }, { transform: 'none' }], { duration: first + 340, easing: ROUND, id: MOVES });
+  turnOver(card, next, side, from, speed).then(() => card.classList.remove('o-going'));
 }
 export function leaf({ from, to }) {
   if (!week?.cards[to]) return false;
@@ -84,14 +88,20 @@ export function leaf({ from, to }) {
   return true;
 }
 export function toWeek(by, draw) {
-  const up = week?.row.querySelector('.week-facts > .fact.on, .o-nothing');
-  if (!up || still()) return false;
-  const side = by < 0 ? -1 : 1;
-  up.animate([{ transform: 'none' }, { transform: `rotateY(${side * -90}deg)` }], { duration: 220, easing: EDGE_ON, fill: 'forwards', id: MOVES })
-    .finished.catch(() => {}).then(() => {
-      draw();
-      week?.row.querySelector('.week-facts > .fact.on, .o-nothing')?.animate([{ transform: `rotateY(${side * 90}deg)` }, { transform: 'none' }], { duration: 360, easing: ROUND, id: MOVES });
-    });
+  const top = () => week?.row.querySelector('.o-turning > :is(.fact.on, .o-nothing)');
+  const was = top();
+  if (!was || still()) return false;
+  const tall = was.offsetHeight;
+  draw();
+  const next = top();
+  if (!next || next === was) return true;
+  was.classList.remove('on');
+  was.classList.add('o-going', 'o-gone');
+  was.style.height = `${tall}px`;
+  was.inert = true;
+  was.setAttribute('aria-hidden', 'true');
+  next.parentElement.append(was);
+  turnOver(was, next, by < 0 ? -1 : 1).then(() => was.remove());
   return true;
 }
 export function settleWeek(told) {
@@ -124,13 +134,14 @@ function letGo() {
   drag = null;
   if (was?.up) { was.card.dataset.dragged = 'yes'; setTimeout(() => delete was.card.dataset.dragged); }
   if (!was?.moved) return;
-  const { card, dx, v } = was, n = week.cards.length, angle = within(dx / card.offsetWidth * DRAG, -88, 88);
+  const { card, dx, v } = was, n = week.cards.length, wide = card.offsetWidth, angle = within(dx / wide * DRAG, -88, 88);
+  const speed = performance.now() - was.t < 60 ? v / wide * DRAG : 0;
   card.classList.remove('o-held');
   card.style.transform = '';
   card.dataset.dragged = 'yes';
   setTimeout(() => delete card.dataset.dragged);
-  if (Math.abs(angle) > 40 || Math.abs(v) > 0.45) { turnTo(angle < 0 ? (week.up + 1) % n : (week.up - 1 + n) % n, angle < 0 ? 1 : -1, angle); return; }
-  if (!still()) card.animate([{ transform: `rotateY(${angle}deg)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .9, .3, 1.1)', id: MOVES });
+  if (Math.abs(angle) > 40 || Math.abs(v) > 0.45) { turnTo(angle < 0 ? (week.up + 1) % n : (week.up - 1 + n) % n, angle < 0 ? 1 : -1, angle, angle < 0 ? -speed : speed); return; }
+  if (!still()) card.animate([{ transform: `rotateY(${angle}deg)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.35, .3, .3, 1.08)', id: MOVES });
 }
 addEventListener('pointerup', letGo);
 addEventListener('pointercancel', letGo);
@@ -143,8 +154,18 @@ addEventListener('keydown', (event) => {
   turnTo(to, event.key === 'ArrowRight' ? 1 : -1);
   if (focused) week.cards[to].querySelector('.next')?.focus({ preventScroll: true });
 });
+let raised = null;
+addEventListener('click', (event) => {
+  const lift = event.target.closest?.('.quiz .o-lift'), card = lift?.querySelector(':scope > .question'), at = card && getComputedStyle(card);
+  raised = at && at.translate !== 'none' && lift.matches(':hover') ? { translate: at.translate, '--up': at.getPropertyValue('--up') } : null;
+}, true);
 export function flatten() {
-  for (const card of document.querySelectorAll('.question.fresh')) Promise.allSettled(card.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => card.classList.remove('fresh'));
+  for (const card of document.querySelectorAll('.question.fresh')) {
+    const lift = card.parentElement;
+    if (raised && !still()) { lift.classList.add('o-up'); card.animate([raised, {}], { duration: 200, easing: 'ease-out', id: MOVES }); }
+    Promise.allSettled(card.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => { card.classList.remove('fresh'); lift.classList.remove('o-up'); });
+  }
+  raised = null;
 }
 let turning = null;
 export function turn(mode, change) {

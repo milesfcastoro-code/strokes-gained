@@ -209,13 +209,15 @@ const pieces = {
   history(piece) {
     piece.classList.add('o-bare');
     const [head, weeks, facts, none] = ['header', '.weeks', '.week-facts', '.empty'].map((what) => one(what, piece));
-    const beside = make('o-beside', head, weeks), cards = facts ?? make('', none), pips = facts?.children.length > 1 && drawn('o-pips', '<i></i>'.repeat(facts.children.length));
-    if (facts) { facts.classList.add('o-turning'); all('.fact', facts).forEach((card) => card.classList.add('o-paper')); } else cards.className = 'o-sheet o-paper o-nothing';
+    const beside = make('o-beside', head, weeks), cards = facts ?? make('o-turning', make('o-sheet o-paper o-nothing', none)), pips = facts?.children.length > 1 && drawn('o-pips', '<i></i>'.repeat(facts.children.length));
+    if (facts) { facts.classList.add('o-turning'); all('.fact', facts).forEach((card) => card.classList.add('o-paper')); }
     beside.dataset.in = 'place';
     cards.dataset.in = 'place';
     cards.style.setProperty('--i', 1);
     piece.append(make('o-leafing', beside, cards, pips));
   },
+  board(piece) { piece.classList.add('o-honours'); pickUp(piece, { up: false }); },
+  famous: sheet,
   wins(piece) { piece.classList.add('o-ledger'); sheet(piece); },
   worth: raised, yours: raised,
   seasons(piece) {

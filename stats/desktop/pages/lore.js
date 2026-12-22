@@ -1,8 +1,8 @@
 import { isEstimate, whoIs } from '../../engine/index.js';
 import { lately } from '../../engine/stats.js';
 import { icons } from '../art.js';
-import { dailyFew, everyCalculated, guessesFor, guessQuestions, historyDate, historyWeek, legendTidbits, monthName, prosWins, seasonTidbits, tidbitOfTheDay, worthTidbits, yourTidbits } from '../lore.js';
-import { card, empty, html, levelPicker, peek, plural, today, yesNo } from '../ui.js';
+import { dailyFew, everyCalculated, famousShots, fromAndTo, guessesFor, guessQuestions, historyDate, historyWeek, honoursBoard, legendTidbits, monthName, ON_THE_BOARD, prosWins, seasonTidbits, tidbitOfTheDay, worthTidbits, yourTidbits } from '../lore.js';
+import { against, card, diverging, empty, gain, html, levelPicker, peek, plural, today, yesNo } from '../ui.js';
 const source = (url) => url && html`<a class="source" href="${url}" target="_blank" rel="noopener noreferrer">Source ${icons.away}</a>`;
 export function tidbitCard(now, book) {
   const pick = tidbitOfTheDay(today(), everyCalculated(now, book));
@@ -42,10 +42,27 @@ function aWeek(week, step, up, words) {
 const months = (month) => html`<div class="switch months" role="group" aria-label="Month">${Array.from({ length: 12 }, (_, i) => html`<button data-do="go" data-to="#/lore/${i + 1}" aria-pressed="${yesNo(month === i + 1)}" aria-label="${monthName(i + 1)}">${monthName(i + 1).slice(0, 3)}</button>`)}</div>`;
 const dated = (items, all) => html`<ul class="dated">${items.map((h, i) => html`<li class="${i >= FIRST ? 'later' : ''}"><b>${historyDate(h)}</b><p>${h.text} ${source(h.source)}</p></li>`)}</ul>
   ${items.length > FIRST && html`<p class="after"><button class="more" data-do="allWins" aria-expanded="${yesNo(all)}"><span class="closed-words">Show all ${items.length}</span><span class="open-words">Just the first ${FIRST}</span> ${icons.go}</button></p>`}`;
+const board = (lines) => html`<ul class="honours">${lines.map((l) => html`<li data-record="${l.id}">
+  <div class="what"><h3>${l.name}</h3>${l.about && html`<p>${l.about}</p>`}</div>
+  <b class="num">${peek(l.figure, l.name, l.shots)}</b>
+  <div class="when"><p>${l.course && `${l.course}, `}<span class="day">${l.day}${l.fresh && html` <span class="fresh">New</span>`}</span></p>${l.since && html`<p class="since">${l.since}</p>`}</div></li>`)}</ul>`;
+function measured(shots, best) {
+  const most = Math.max(...shots.map((s) => s.gained), best?.strokesGained ?? 0);
+  const bar = (gained) => html`<b class="num">${gain(gained)}</b>${diverging(gained, most)}`;
+  return html`<ul class="feats">${shots.map((s) => html`<li>
+      <div class="which"><h3>${s.title}</h3><p class="label">${s.who}, ${s.year} ${s.event}</p></div>
+      <div class="tells"><p>${s.text}</p>${source(s.source)}</div>
+      <div class="gained">${bar(s.gained)}<p class="label">${fromAndTo(s)}</p></div></li>`)}
+    ${best && html`<li class="mine"><div class="which"><h3>Your best so far</h3><p class="label">${best.day}</p></div>
+      <div class="tells"><p>Hole ${best.hole}${best.course && ` at ${best.course}`}. It's on the board above.</p></div>
+      <div class="gained">${bar(best.strokesGained)}<p class="label">${fromAndTo({ from: best, to: best.holed ? null : best.next })}</p></div></li>`}</ul>`;
+}
 export function lore({ everything, quiz, lore: up, words }, detail) {
   const now = lately(everything), date = today();
   const month = Number(detail) >= 1 && Number(detail) <= 12 ? Number(detail) : Number(date.slice(5, 7)), name = monthName(month);
-  const pick = tidbitOfTheDay(date, everyCalculated(now, everything)), week = historyWeek(date, up.week), wins = prosWins(month), yours = yourTidbits(now, everything);
+  const pick = tidbitOfTheDay(date, everyCalculated(now, everything)), week = historyWeek(date, up.week), wins = prosWins(month), lines = honoursBoard(everything);
+  const yours = yourTidbits(now, everything).filter((t) => !ON_THE_BOARD.includes(t.id));
+  const best = lines.find((l) => l.id === 'best-shot'), shots = dailyFew(date, famousShots(everything.level), 3, 'shots');
   const worth = dailyFew(date, worthTidbits(everything.level), 3, 'worth'), yoursToday = dailyFew(date, yours, 3, 'yours');
   const seasons = dailyFew(date, seasonTidbits(), 3, 'seasons'), legends = dailyFew(date, legendTidbits(), 3, 'legends');
   const row = (what, ...cards) => html`<div class="grid" data-row="${what}">${cards}</div>`;
@@ -57,6 +74,10 @@ export function lore({ everything, quiz, lore: up, words }, detail) {
     row('question', card('Guess the number', guessing(guessesFor(date, quiz.turn, guessQuestions(now, everything)), quiz), { sub: 'Pick an answer and the card turns over. A new three every day.', piece: 'question' })),
     html`<div class="grid" data-row="history">${card(`${week.words} in golf history`, aWeek(week, up.week, up.fact < week.facts.length ? up.fact : 0, words),
       { sub: 'Each one checked against the page its source link goes to.', piece: 'history' })}</div>`,
+    row('board', card('Your honours board', lines.length ? board(lines) : empty('Nothing up yet', 'Add a round and your first records go up.'),
+      { sub: `The best of every round so far. A line changes when you beat it.${lines.some((l) => /^best-/.test(l.id)) ? ` The last two are strokes gained against ${against(everything.level)}.` : ''}`, piece: 'board' })),
+    row('famous', card('Famous shots, valued', shots.length ? measured(shots, best && { ...best.shots[0], day: best.day }) : empty('None yet', 'Famous shots get added over time.'),
+      { sub: `Three a day: what each gained against ${against(everything.level)}, by the same math as your own shots, from the distances its source gives. An old shot is set against modern players too.`, piece: 'famous' })),
     row('wins', card(`How the pros won in ${name}`, html`${months(month)}${wins.length ? dated(wins, up.wins) : empty('None for this month yet', `Pick another month above${words.orAskForMore}.`)}`,
       { sub: 'Tournament strokes gained is against that week’s field, not the baseline above. Newest first.', piece: 'wins', kind: up.wins ? 'open' : '' })),
     row('worth-and-yours',

@@ -39,6 +39,7 @@
   --tab-lit: inset 0 1px 0 rgb(255 255 255 / .16);
   --hatching: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 4px);
   --ease: cubic-bezier(.2, .7, .2, 1);
+  --over: cubic-bezier(.3, .1, .4, 1);
   --deal: cubic-bezier(.16, .84, .3, 1);
 }
 :root, :root[data-mode="light"] {
@@ -49,6 +50,8 @@
   --paper-edge: #cfcab9;
   --board: #0b3628;
   --on-board: #eeede5;
+  --on-board-2: #b9c8bf;
+  --near-cloth: .09;
   --ink: #0b2a1f;
   --ink-2: #3d4f46;
   --rule: rgb(11 42 31 / .15);
@@ -103,6 +106,8 @@
   --paper-edge: #343a35;
   --board: #262d29;
   --on-board: #eeede5;
+  --on-board-2: #b4b9af;
+  --near-cloth: .05;
   --ink: #eeede5;
   --ink-2: #a9aea4;
   --rule: rgb(238 237 229 / .12);

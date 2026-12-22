@@ -24,7 +24,7 @@ export const breakEven = (lie, yards, level) => solve((feet) => E('green', feet,
 export const sameAs = (lie, yards, otherLie, level) => solve((y) => E(otherLie, y, level), E(lie, yards, level), 1, 600);
 export const evenMoney = (level) => solve((feet) => -makeChance(feet, level), -0.5, 1, 60);
 export const twoPuttLength = (level) => solve((feet) => E('green', feet, level), 2, 1, 150);
-const shotValue = (from, to, level) => E(from.lie, from.distance, level) - (to ? E(to.lie, to.distance, level) : 0) - 1;
+export const shotValue = (from, to, level) => E(from.lie, from.distance, level) - (to ? E(to.lie, to.distance, level) : 0) - 1;
 export function worth(level = DEFAULT_LEVEL) {
   const E = (lie, distance) => expectedStrokes(lie, distance, level);
   const makeChance = (feet) => chance(feet, level);
@@ -246,6 +246,39 @@ export function lowestRound(book) {
   if (!rounds.length) return null;
   const best = rounds.reduce((low, e) => (e.result.score <= low.result.score ? e : low));
   return { score: best.result.score, toPar: best.result.score - best.result.par, course: best.round.course, date: best.round.date, shots: best.shots };
+}
+function underPar(book) {
+  const [round] = whole(book);
+  if (!round) return null;
+  const holes = holesIn([round]).filter((h) => h.score < h.par);
+  return holes.length ? { count: holes.length, shots: holes.flatMap((h) => h.shots) } : null;
+}
+function longRun(book) {
+  const run = bogeyFree(book);
+  if (!run || run.holes < 2) return null;
+  const holes = holesIn(book.entries), last = holes.findIndex((h) => h.number === run.last);
+  return { ...run, shots: holes.slice(last - run.holes + 1, last + 1).flatMap((h) => h.shots) };
+}
+const RECORDS = {
+  'lowest-round': [lowestRound, (r) => -r.score],
+  'under-par': [underPar, (r) => r.count],
+  'bogey-free': [longRun, (r) => r.holes],
+  'longest-putt': [longestPutt, (r) => r.feet],
+  'best-hole': [(book) => { const hole = bestHole(book); return hole?.strokesGained > 0 ? hole : null; }, (r) => r.strokesGained],
+  'best-shot': [(book) => { const shot = bestShot(book); return shot?.strokesGained > 0 ? shot : null; }, (r) => r.strokesGained],
+};
+export function records(book) {
+  return Object.entries(RECORDS).flatMap(([id, [bestOf, size]]) => {
+    let now = null, before = null, matched = 0;
+    for (const e of book.entries) {
+      const best = bestOf({ entries: [e], eligible: e.eligible ? [e] : [], shots: e.shots, level: book.level });
+      if (!best) continue;
+      if (now && size(best) <= size(now.best)) { matched += size(best) === size(now.best) ? 1 : 0; continue; }
+      [before, matched] = [now, 0];
+      now = { best, course: e.round.course, date: e.round.date, roundId: e.id };
+    }
+    return now ? [{ id, ...now, before, matched, fresh: Boolean(before) && now.roundId === book.entries.at(-1).id }] : [];
+  });
 }
 const breakEvenAt = (...a) => breakEven(...a), closerAt = (...a) => closer(...a), sameAsAt = (...a) => sameAs(...a);
 const shotValueAt = (...a) => shotValue(...a), evenMoneyAt = (...a) => evenMoney(...a), twoPuttLengthAt = (...a) => twoPuttLength(...a);

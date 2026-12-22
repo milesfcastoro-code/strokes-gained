@@ -1,11 +1,12 @@
 import { CATEGORIES, DEFAULT_LEVEL, isEstimate, whoIs } from '../engine/index.js';
-import { afterBogeys, approachLean, bestHole, bestShot, bogeyFree, bunkerSaves, costliestHole, driverDistance, fairwayOrRough, firstPutts, holedFeet, longestPutt, lowestRound, penaltyCost, puttsARound, regulationPutts, shotSplit, tourOnYourCourses, withTourPutting, worth, yourApproaches, yourCounts, yourDrives, yourNines, yourPars } from '../engine/lore.js';
+import { afterBogeys, approachLean, bestHole, bestShot, bogeyFree, bunkerSaves, costliestHole, driverDistance, fairwayOrRough, firstPutts, holedFeet, longestPutt, lowestRound, penaltyCost, puttsARound, records, regulationPutts, shotSplit, shotValue, tourOnYourCourses, withTourPutting, worth, yourApproaches, yourCounts, yourDrives, yourNines, yourPars } from '../engine/lore.js';
 import { offTheTee, perRound, putting } from '../engine/stats.js';
 import HISTORY from './lore.json' with { type: 'json' };
 import SEASONS from './seasons.json' with { type: 'json' };
 import LEGENDS from './legends.json' with { type: 'json' };
-import { key, marked, plural, shortDate, unmarked } from './ui.js';
-export { HISTORY, LEGENDS, SEASONS };
+import SHOTS from './famous-shots.json' with { type: 'json' };
+import { capital, key, marked, plural, shortDate, unmarked } from './ui.js';
+export { HISTORY, LEGENDS, SEASONS, SHOTS };
 const WORTH = "What it's worth", YOURS = 'About your game', SEASON = "Pros' seasons", LEGEND = 'Lore and legends';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const strokesText = (n) => (Math.abs(n) >= 0.1 ? n.toFixed(2) : n.toFixed(3));
@@ -208,6 +209,23 @@ function moreAboutYou(now, book) {
   if (low) said.push({ id: 'lowest-round', shots: low.shots, text: `Your lowest full round so far is ${aNumber(low.score, key)}, ${toParWords(low.toPar)}${low.course ? `, at ${low.course}` : ''} on ${shortDate(low.date)}.` });
   return said;
 }
+const longDay = (date) => `${historyDate({ date: date.slice(5), year: Number(date.slice(0, 4)) })}`;
+const LINES = {
+  'lowest-round': { name: 'Lowest full round', figure: (r) => String(r.score), about: (r) => toParWords(r.toPar) },
+  'under-par': { name: 'Most holes under par in a round', figure: (r) => plural(r.count, 'hole') },
+  'bogey-free': { name: 'Longest run without a bogey', figure: (r) => plural(r.holes, 'hole') },
+  'longest-putt': { name: 'Longest putt holed', figure: (r) => feet(r.feet), shots: (r) => [r.shot] },
+  'best-hole': { name: 'Best hole', figure: (r) => `+${strokesText(r.strokesGained)}`, about: (r) => `${aScore(r)} on the ${r.yards ? `${r.yards}-yard ` : ''}par-${r.par} ${ordinal(r.number)}` },
+  'best-shot': { name: 'Best shot', figure: (r) => `+${strokesText(r.strokesGained)}`, about: (r) => fromAndTo({ from: r, to: r.holed ? null : r.next }), shots: (r) => [r] },
+};
+export const ON_THE_BOARD = ['lowest-round', 'bogey-free', 'longest-putt', 'best-hole', 'best-shot'];
+export const honoursBoard = (book) => records(book).map(({ id, best, course, date, before, matched, fresh }) => {
+  const { name, figure, about, shots } = LINES[id];
+  const since = [before && `Before that, ${figure(before.best)} on ${longDay(before.date)}`, matched && `Matched ${matched === 1 ? 'once' : matched === 2 ? 'twice' : `${matched} times`} since`].filter(Boolean).join('. ');
+  return { id, name, figure: figure(best), about: about ? capital(about(best)) : '', course, day: longDay(date), since, fresh, shots: shots?.(best) ?? best.shots ?? [] };
+});
+export const famousShots = (level = DEFAULT_LEVEL, shots = SHOTS) => shots.map((s) => ({ ...s, gained: shotValue(s.from, s.to, level) }));
+export const fromAndTo = ({ from, to }) => `${spot(from)}, ${!to ? 'holed' : to.lie !== 'green' ? `to ${spot(to)}` : `to ${to.distance < 1 ? `${Math.round(to.distance * 12)} inches` : feet(to.distance)}`}`;
 export const seasonTidbits = (seasons = SEASONS) => [...seasons].sort((a, b) => b.year - a.year).map((s) => ({ ...s, label: SEASON }));
 export const legendTidbits = (legends = LEGENDS) => legends.map((l) => ({ ...l, label: `${LEGEND}: ${l.title}` }));
 export const EVENT_MONTHS = { players: 3, masters: 4, colonial: 5, pga: 5, 'us-open': 6, open: 7, 'ryder-cup': 9 };
@@ -220,13 +238,14 @@ const shuffled = (list, seed) => list.map((item) => ({ item, key: keyOf(item), p
   .map((x) => x.item);
 const FIRST_TURN = dayNumber('2026-01-01');
 function turns(order, count, date, every = 1) {
+  const many = typeof count === 'function' ? count : () => count;
   const last = dayNumber(date);
   const open = Array.from({ length: 12 }, (_, i) => order.filter((item) => inSeason(item, i + 1)).length);
   let at = 0, picked = [];
   for (let day = FIRST_TURN + ((last - FIRST_TURN) % every); day <= last; day += every) {
-    const month = new Date(day * 864e5).getUTCMonth() + 1;
+    const month = new Date(day * 864e5).getUTCMonth() + 1, most = Math.min(many(day), open[month - 1]);
     picked = [];
-    while (picked.length < Math.min(count, open[month - 1])) {
+    while (picked.length < most) {
       const item = order[at++ % order.length];
       if (inSeason(item, month)) picked.push(item);
     }
@@ -236,7 +255,13 @@ function turns(order, count, date, every = 1) {
 export function dailyFew(date, list, count = 3, seed = '') {
   const open = list.filter((item) => inSeason(item, Number(date.slice(5, 7))));
   if (open.length <= count) return open;
-  return turns(shuffled(list, seed), count, date);
+  const order = shuffled(list, seed);
+  const events = Array.from({ length: 12 }, (_, i) => order.filter((item) => EVENT_MONTHS[item.when] === i + 1));
+  const ofItsOwn = (day) => {
+    const at = new Date(day * 864e5), theirs = events[at.getUTCMonth()], days = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
+    return theirs.filter((_, i) => Math.floor((i * days) / theirs.length) === at.getUTCDate() - 1);
+  };
+  return [...ofItsOwn(dayNumber(date)), ...turns(order.filter((item) => !EVENT_MONTHS[item.when]), (day) => count - ofItsOwn(day).length, date)];
 }
 export const everyCalculated = (now, book) => [...yourTidbits(now, book), ...worthTidbits(book.level), ...seasonTidbits(), ...legendTidbits()];
 function choices(answer, around, show) {
