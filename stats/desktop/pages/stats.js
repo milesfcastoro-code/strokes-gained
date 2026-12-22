@@ -7,8 +7,9 @@ import { showsAverage, trendChart } from '../charts.js';
 import { against, capital, card, diverging, dot, earlyKey, empty, estimated, feetLeft, gain, howTo, html, levelShort, oneDecimal, outOf, parAverage, peek, percent, plural, range, remember, ring, sample, sg, strokes, toPar, withBand, chart, yesNo } from '../ui.js';
 import { missPicker, missSummary, simplifiedNote } from '../miss-summary.js';
 import { leakName } from './overview.js';
-const TABS = [['putting', 'Putting', 'putting'], ['approach', 'Approach', 'approach'], ['tee', 'Off the tee', 'offTheTee'], ['around', 'Around the green', 'aroundTheGreen'], ['penalties', 'Penalties', ''], ['scoring', 'Scoring', '']];
-export function stats(app, which = 'putting') {
+const WHOLE = 'whole-game';
+const TABS = [['tee', 'Off the tee', 'offTheTee'], ['approach', 'Approach', 'approach'], ['around', 'Around the green', 'aroundTheGreen'], ['putting', 'Putting', 'putting'], ['scoring', 'Scoring', WHOLE], ['penalties', 'Penalties', WHOLE]];
+export function stats(app, which = TABS[0][0]) {
   const { book, filtered, gear, penaltyBy, yours, panels } = app;
   const own = panels.stats ?? [];
   if (!book.shots.length) {
@@ -16,10 +17,10 @@ export function stats(app, which = 'putting') {
       ? empty('No rounds match those filters', 'Widen the dates, or pick another course or kind of round.', html`<button class="button" data-do="clearFilters">Clear the filters</button>`)
       : empty('Stats start with one round', 'Add a round and every shot in it is counted here.', html`<a class="button primary" href="#/add">Add a round</a>`), { piece: 'nothing' })}</div>`;
   }
-  const page = { putting: puttingPage, approach: approachPage, tee: teePage, around: aroundPage, penalties: (b) => penaltiesPage(b, penaltyBy, yours), scoring: scoringPage, ...Object.fromEntries(own.map((tab) => [tab.id, () => tab.page(app)])) }[which] ?? puttingPage;
+  const page = { putting: puttingPage, approach: approachPage, tee: teePage, around: aroundPage, penalties: (b) => penaltiesPage(b, penaltyBy, yours), scoring: scoringPage, ...Object.fromEntries(own.map((tab) => [tab.id, () => tab.page(app)])) }[which] ?? teePage;
   earlyTiles = null;
   const body = page(book, gear, yours);
-  return withBand(html`<nav class="tabs" data-piece="tabs" aria-label="Part of the game">${[...TABS, ...own.map((tab) => [tab.id, tab.name, ''])].map(([id, name, category]) => html`<a href="#/stats/${id}" ${id === which ? html`aria-current="page"` : ''}>${category && dot(category)}${name}</a>`)}${earlyTiles && earlyKey(earlyTiles)}</nav>`, body);
+  return withBand(html`<nav class="tabs" data-piece="tabs" aria-label="Part of the game">${[...TABS, ...own.map((tab) => [tab.id, tab.name, WHOLE])].map(([id, name, category]) => html`<a href="#/stats/${id}" ${id === which ? html`aria-current="page"` : ''}>${dot(category)}${name}</a>`)}${earlyTiles && earlyKey(earlyTiles)}</nav>`, body);
 }
 let earlyTiles = null;
 const keyFor = (things, what = 'shots') => (things.some(Boolean) ? what : undefined);

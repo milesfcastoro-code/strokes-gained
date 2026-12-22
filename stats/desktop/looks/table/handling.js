@@ -2,17 +2,22 @@ import { still } from './lamp.js';
 const root = document.documentElement;
 let opened = false;
 const reached = new Set();
+const been = new Set();
+const QUICKER = 1.7;
 let watcher = null, closing;
-const keyOf = (part, i, here) => `${here.replace(/^#?\/?/, '')} ${i} ${part.dataset.piece ?? part.dataset.row ?? part.querySelector('h2')?.textContent ?? ''}`;
+const keyOf = (part, i, here) => `${here.replace(/^#?\/?/, '')} |${part ? `${i} ${part.dataset.piece ?? part.dataset.row ?? part.querySelector('h2')?.textContent ?? ''}` : ''}`;
 export function putDown({ again, here: page }) {
   watcher?.disconnect();
   const calm = still();
   const book = document.querySelector('.o-book');
-  const opening = Boolean(book) && !opened && !calm;
+  const opening = Boolean(book) && !opened && !calm, name = keyOf(null, '', page), back = !again && been.has(name);
+  been.add(name);
+  if (!again) for (const key of reached) if (key.startsWith(name)) reached.delete(key);
   if (book) {
     const shown = Number(book.querySelector('.shown')?.dataset.shown) || 1;
     book.style.setProperty('--step', `${Math.min(35, 455 / Math.max(1, shown - 1)).toFixed(1)}ms`);
     book.classList.toggle('opened', !opening);
+    book.classList.toggle('back', back && !calm);
     opened = true;
     clearTimeout(closing);
     if (opening) closing = setTimeout(() => book.classList.add('opened'), 3000);
@@ -26,6 +31,7 @@ export function putDown({ again, here: page }) {
       reached.add(target.dataset.stage);
       if (target.classList.contains('o-dealt') && book && !book.classList.contains('opened') && scrollY < 40) target.classList.add('after-book');
       target.classList.add('in');
+      if (back) for (const move of target.getAnimations({ subtree: true })) if (move instanceof CSSAnimation) move.updatePlaybackRate(QUICKER);
     }
   }, { rootMargin: '0px 0px -8% 0px' });
   parts.forEach((part, i) => {

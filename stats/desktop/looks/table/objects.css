@@ -1,4 +1,11 @@
-@property --up { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --up { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --lx { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --ly { syntax: "<number>"; inherits: false; initial-value: .75; }
+@property --hh { syntax: "*"; inherits: false; }
+@property --cast-lamp { syntax: "*"; inherits: false; }
+@property --lamplight { syntax: "*"; inherits: false; }
+.o-paper, .o-panel, .o-cover, .o-closed, .o-folder-back, .o-ticket, .o-under, .o-book, .o-book::after,
+.o-lean, .o-scorecard, .o-scorecard > .latest, .o-printed, .o-folder { --up: inherit; --lx: inherit; --ly: inherit; }
 .o-paper, .o-panel, .o-cover, .o-closed, .o-folder-back, .o-ticket, .o-under, .o-book::after {
   --hh: calc(var(--h0, 1) + var(--up, 0) * 1.2);
   --cast-lamp: 0 0 calc(var(--hh) * 8px) rgb(var(--shade) / var(--ao-a)), calc(var(--lx, 0) * var(--hh) * 26px) calc(var(--ly, .75) * var(--hh) * 17px) calc(10px + var(--ly, .75) * var(--hh) * 15px) calc(var(--hh) * -4px) rgb(var(--shade) / var(--cast-a));
@@ -13,6 +20,10 @@
   .o-lift:hover > .o-lean { --up: 1; translate: 0 -13px; transform: perspective(1200px) rotateX(calc(var(--tip-y, 0) * -1.6deg)) rotateY(calc(var(--tip-x, 0) * 1.9deg)); transition-duration: .26s, .12s, .26s; }
 }
 @media (prefers-reduced-motion: no-preference) { .o-lift > .o-lean:focus-visible { --up: 1; translate: 0 -13px; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .o-lift > .o-paper:not(.o-lean) { transition: --up .5s var(--ease); }
+  .o-lift:hover > .o-paper:not(.o-lean) { --up: 1; transition-duration: .3s; }
+}
 .o-stage:not(.in, .laid) [data-in], .o-stage:not(.in, .laid)[data-in] { opacity: 0; }
 .o-stage.in [data-in="deal"] { animation: deal .56s var(--deal) calc(var(--i, 0) * 90ms) backwards; }
 .o-stage.in.after-book [data-in="deal"] { animation-delay: calc(var(--i, 0) * 90ms + .95s); }
@@ -94,6 +105,10 @@
 @keyframes ink-on { from { --ink-to: 0%; } to { --ink-to: 130%; } }
 @keyframes press { 0% { opacity: 0; scale: 1.7; } 60% { opacity: 1; scale: .94; } 100% { scale: 1; } }
 @keyframes settle { 0% { rotate: 7deg; } 28% { rotate: -4deg; } 52% { rotate: 2.2deg; } 74% { rotate: -1deg; } 100% { rotate: 0deg; } }
+.o-book.back .stick { transform-box: fill-box; animation: from-top .45s var(--ease) calc(var(--i) * var(--step, 35ms) * .6) backwards; }
+.o-book.back .bar-value { animation: soft-in .3s var(--ease) calc(var(--i) * var(--step, 35ms) * .6 + .25s) backwards; }
+.o-book.back .rolling { animation: soft-fade .3s var(--ease) .6s backwards; }
+.o-book.back .o-ribbon { animation: settle 1.3s ease-in-out backwards; }
 .o-book.opened .o-leaf { transform-style: flat; }
 .o-book.opened .o-leaf::before { transform: none; }
 .o-book.opened .o-page.left { backface-visibility: visible; -webkit-backface-visibility: visible; }

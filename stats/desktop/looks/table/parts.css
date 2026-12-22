@@ -1,7 +1,7 @@
 html { background: var(--table); overflow-x: clip; scroll-padding-top: calc(var(--bar) + 12px); -webkit-text-size-adjust: 100%; }
 body { position: relative; min-height: 100vh; overflow-x: clip; font: 400 var(--t-s)/1.5 var(--sans); letter-spacing: 0; color: var(--ink); background: var(--table); font-variant-numeric: lining-nums tabular-nums; }
-body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--pool); }
-html::before { content: ""; position: fixed; inset: 0; z-index: 79; pointer-events: none; background: var(--glow); mix-blend-mode: screen; }
+body::before { content: ""; position: fixed; inset: 0 -7%; z-index: 0; pointer-events: none; background: var(--pool); }
+html::before { content: ""; position: fixed; inset: 0 -7%; z-index: 79; pointer-events: none; background: var(--glow); mix-blend-mode: screen; }
 html::after { content: ""; position: fixed; inset: 0; z-index: 80; pointer-events: none; opacity: var(--grain); mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .wrap, main { position: relative; max-width: var(--wide); margin: 0 auto; padding-inline: var(--edge); }

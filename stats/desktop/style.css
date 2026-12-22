@@ -67,7 +67,7 @@ form .button { min-height: 32px; }
 .peek { font: inherit; color: inherit; text-align: inherit; border-radius: 4px; text-decoration: underline transparent 1px; text-underline-offset: 4px; transition: text-decoration-color var(--press); }
 .peek:hover { text-decoration-color: currentColor; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex: none; background: var(--c); vertical-align: 1px; }
-.offTheTee { --c: var(--off-the-tee); } .approach { --c: var(--approach); } .aroundTheGreen { --c: var(--around); } .putting { --c: var(--putting); }
+.offTheTee { --c: var(--off-the-tee); } .approach { --c: var(--approach); } .aroundTheGreen { --c: var(--around); } .putting { --c: var(--putting); } .whole-game { --c: var(--ink); }
 .early { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; font: 600 12.5px/15px var(--words); letter-spacing: .05em; font-variant-caps: all-small-caps; color: var(--ink-2); vertical-align: 1px; white-space: nowrap; }
 .early.ring { position: relative; display: inline-block; width: 8px; height: 8px; margin: 0 0 0 6px; padding: 0; border: 1.5px solid var(--ink-2); border-radius: 50%; vertical-align: middle; overflow: hidden; }
 .unseen { display: inline-block; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; vertical-align: top; }

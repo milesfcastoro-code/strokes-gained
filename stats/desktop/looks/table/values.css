@@ -91,7 +91,7 @@
   --fold-line: rgb(var(--shade) / .3);
   --page-far: rgb(var(--shade) / .05);
   --print: #ffffff;
-  --pool: radial-gradient(1250px 900px at 42% -10%, rgb(255 255 255 / .6), transparent 70%), radial-gradient(1800px 1250px at 42% 0%, transparent 50%, rgb(var(--shade) / .1));
+  --pool: radial-gradient(1250px 900px at 42.982% -10%, rgb(255 255 255 / .6), transparent 70%), radial-gradient(1800px 1250px at 42.982% 0%, transparent 50%, rgb(var(--shade) / .1));
   --glow: none;
   --grain: .3;
 }
@@ -137,7 +137,7 @@
   --ao-a: .5;
   --contact: 0 1px 1px rgb(0 0 0 / .8), 0 2px 5px rgb(0 0 0 / .6);
   --lit: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 0 0 1px rgb(255 255 255 / .04);
-  --near-a: .05;
+  --near-a: .04;
   --far-a: .26;
   --stamp: rgb(0 0 0 / .5);
   --stamp-lit: rgb(255 255 255 / .07);
@@ -146,7 +146,7 @@
   --page-far: rgb(0 0 0 / .05);
   --print: #bdbbb1;
   --pool: none;
-  --glow: radial-gradient(1200px 940px at 42% -10%, rgb(255 238 200 / .135), rgb(255 238 200 / .05) 46%, transparent 76%);
+  --glow: radial-gradient(1200px 940px at 42.982% -10%, rgb(255 238 200 / .135), rgb(255 238 200 / .05) 46%, transparent 76%);
   --grain: .42;
 }
 @media (max-width: 1100px) { :root { --pad: 34px; --pad-s: 22px; --gut: 18px; --drawn: 17px; } }
