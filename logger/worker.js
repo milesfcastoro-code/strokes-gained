@@ -1,11 +1,11 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'e587c7014489';
+const VERSION = 'c5dd92d9982f';
 const FILES = {
   "index.html": "9dbab133271fb037406374f3ba4751c764ccf208a7fc9b9118e8f6b2c952d9be",
   "style.css": "f0cc8a478e7b2a8df0112158b4b8d597c654b23648878c6d6018f35adf94fd8d",
-  "look.css": "9a9f2ee73f9bf2738c8ef27ee429eba7d6441a5ee0f40d51009851a03594b336",
+  "look.css": "7e463ee831b96ea0b0bde6a47456d61cd0927a3aac83b848dc32e14a01b74c1a",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "fonts/fraunces.woff2": "700201994fadcc9632a6e958071872e3b8b385b9d764aaba55fa03ef174e52f2",
   "fonts/fraunces-OFL.txt": "bdf4c22802eaf804f998195871c6b8938aac2ac14b2d78a8bd66a6f1eced833b",
@@ -22,7 +22,7 @@ const FILES = {
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "a178ad3911ec27fc96abd8a16cd7a7f7c5eca819763f9e1a1d9b221c2bae4694",
-  "screens.js": "73a8cfed4bfcdde3a596651043af1eb81a4f6dec9b4b5f9932ba1a8ca9b9e2ae",
+  "screens.js": "eb17703235a12f6cd061b3d192921fc1c7cdd7c16744e3742fcd2d26ef660af2",
   "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
   "words.js": "5b82c8e381264124140d383205e7ee88d2a6902d142886fda95deea3d3508368",

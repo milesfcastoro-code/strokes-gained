@@ -25,17 +25,23 @@ import {
   ROUND_TYPES, scoreName, SOURCES, spotName, statsSite, toPar, WINDS,
 } from './words.js';
 
-/** The screens in the site's new look (logger/look.css). The ones used during a round keep their own. */
-const PAPER = new Set(['home', 'round', 'rounds', 'courses', 'course', 'handicap', 'settings']);
+/**
+ * The screens in the site's new look (logger/look.css). The ones used to set up or play a round keep their own. A panel
+ * that slides up takes the look of the screen it's over, so it needs no list of its own. Finding a course opens from
+ * Courses and from a new round, so it's listed with where it was opened from.
+ */
+const PAPER = new Set(['home', 'round', 'rounds', 'courses', 'course', 'handicap', 'settings', 'tour', 'find from courses', 'found from courses']);
+const onPaper = ({ screen: name, find: f }) => PAPER.has(name === 'find' || name === 'found' ? `${name} from ${f.from}` : name);
 
 /** What to show. key tells one screen from the next, so moving between them starts at the top with fresh buttons. */
 export function screen(state) {
   const page = SCREENS[state.screen](state);
+  const paper = onPaper(state) ? ' paper' : '';
   const key = state.screen === 'hole' && !state.edit ? `hole-${state.draft.at}-${phaseShown(state.draft)}` : state.screen === 'tour' ? `tour-${state.tour.at}` : state.screen;
   return html`
     ${state.trouble && html`<p class="trouble" role="alert">${state.trouble}</p>`}
-    <main class="screen ${page.kind ?? 'scroll'}${PAPER.has(state.screen) ? ' paper' : ''}" data-key="${key}">${page.body}</main>
-    ${state.sheet && html`<div class="shade" data-do="closeSheet"></div><section class="sheet" role="dialog" aria-modal="true" data-key="sheet-${state.sheet.name}">${SHEETS[state.sheet.name](state)}</section>`}
+    <main class="screen ${page.kind ?? 'scroll'}${paper}" data-key="${key}">${page.body}</main>
+    ${state.sheet && html`<div class="shade" data-do="closeSheet"></div><section class="sheet${paper}" role="dialog" aria-modal="true" data-key="sheet-${state.sheet.name}">${SHEETS[state.sheet.name](state)}</section>`}
     ${state.toast && html`<p class="toast" role="status">${state.toast}</p>`}`;
 }
 

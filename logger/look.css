@@ -1,15 +1,15 @@
 /* The phone's light pass to fit the site's new look (NEW_LOOK_BRIEF section 8, stage 6; DESIGN.md section 11).
-   Home, a saved round, and since Miles asked for them too (21 December 2026) Rounds, Courses, a course, Handicap and
-   Settings: their colours, lettering and paper. Every rule here starts from main.screen.paper, which only those have
-   (PAPER in logger/screens.js), so the round screens, the logging screens and everything else stay as they were, to the pixel
-   (new-look-kit/phone-same.mjs). The values are the site's (desktop/looks/table/values.css); the phone keeps its own
+   Home, a saved round, and since Miles asked for them too (21 December 2026) Rounds, Courses, a course, Handicap,
+   Settings, the walk-through and finding a course from Courses, with the panels that slide up over them: their colours,
+   lettering and paper. Every rule here starts from .paper, which only those have (PAPER in logger/screens.js), so the
+   screens and panels used to set up or play a round stay as they were, to the pixel (new-look-kit/phone-same.mjs). The values are the site's (desktop/looks/table/values.css); the phone keeps its own
    copy, since it never loads the site's files. The fonts are in logger/fonts/, in the phone's offline copy. */
 
 @font-face { font-family: "Fraunces"; src: url("fonts/fraunces.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 
 /* By day: paper on a table, ink for words and for gained, copper for lost. */
-main.screen.paper {
+:is(main.screen, .sheet).paper {
   --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
   --sans: "Instrument Sans", -apple-system, sans-serif;
   /* Paler than the site's #dbd7c9, so the screen stays light enough to read in the sun (tests/phone-dark.test.js asks
@@ -20,6 +20,7 @@ main.screen.paper {
   --ink-2: #2f3f37;
   --ink-3: #2f3f37;
   --card: #f8f6ef;
+  --example: #68716b; /* what to type, shown in an empty box: 4.6:1, and paler than something typed */
   --well: #e7e3d6;
   --hair: rgb(11 42 31 / .15);
   --rule-2: rgb(11 42 31 / .5);
@@ -54,12 +55,13 @@ main.screen.paper {
 }
 
 /* At night: the site's night, the dark paper on a near-black table, cream ink, lime for gained. */
-:root[data-mode="dark"] main.screen.paper {
+:root[data-mode="dark"] :is(main.screen, .sheet).paper {
   --table: #090b0a;
   --ink: #eeede5;
   --ink-2: #a9aea4;
   --ink-3: #a9aea4;
   --card: #191d1a;
+  --example: #858c85;
   --well: #262b27;
   --hair: rgb(238 237 229 / .12);
   --rule-2: rgb(238 237 229 / .4);
@@ -99,10 +101,10 @@ main.screen.paper section > h2 small { font: 500 14px/1.35 var(--sans); color: v
 /* Paper: sheets lie on the table with a soft shadow and small corners, not floating white cards. */
 main.screen.paper :is(.list, .bars, .note, .plot, .picture, section > .row, .row.flat) { border-radius: 6px; box-shadow: var(--lift); background: var(--card); }
 main.screen.paper .list .row { background: none; box-shadow: none; }
-main.screen.paper .big { border-radius: 6px; }
-main.screen.paper .big:not(.primary) { background: var(--card); box-shadow: var(--lift); }
+:is(main.screen, .sheet).paper .big { border-radius: 6px; }
+:is(main.screen, .sheet).paper .big:not(.primary, .danger) { background: var(--card); box-shadow: var(--lift); }
 /* The one main action is lime, as the site's are. */
-main.screen.paper .big.primary { background: var(--lime); color: var(--on-lime); font-weight: 600; box-shadow: 0 1px 1px rgb(0 0 0 / .18), 0 2px 5px rgb(0 0 0 / .12); }
+:is(main.screen, .sheet).paper .big.primary { background: var(--lime); color: var(--on-lime); font-weight: 600; box-shadow: 0 1px 1px rgb(0 0 0 / .18), 0 2px 5px rgb(0 0 0 / .12); }
 
 /* An unfinished round: carrying on with it is the main action, so it's the lime one and Start a round is paper. */
 main.screen.paper .resume { border-radius: 6px; background: var(--lime); color: var(--on-lime); box-shadow: 0 1px 1px rgb(0 0 0 / .18), 0 2px 5px rgb(0 0 0 / .12); }
@@ -147,9 +149,9 @@ main.screen.paper > .bar .plain { color: var(--on-band); }
 :root[data-mode="dark"] main.screen.paper > .bar:not(.band-bar) { box-shadow: 0 1px 0 rgb(255 255 255 / .16); }
 
 /* Switches and boxes to type in: the same small corners. */
-main.screen.paper .choices { border-radius: 6px; }
-main.screen.paper .choices button { border-radius: 4px; }
-main.screen.paper :is(input:not([type="file"]), textarea) { border-radius: 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule-2); }
+:is(main.screen, .sheet).paper .choices { border-radius: 6px; }
+:is(main.screen, .sheet).paper .choices button { border-radius: 4px; }
+:is(main.screen, .sheet).paper :is(input:not([type="file"]), textarea) { border-radius: 4px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule-2); }
 
 /* Something to look into: paper with a copper edge, as the site's slips have. */
 main.screen.paper .note.warn { background: var(--card); box-shadow: inset 5px 0 0 var(--copper), var(--lift); }
@@ -160,3 +162,49 @@ main.screen.paper .hero .big { background: none; box-shadow: none; font-family: 
 main.screen.paper .hero > div:only-child { text-align: left; }
 main.screen.paper .hero :is(small, .big i) { color: var(--on-band-2); }
 main.screen.paper .diff { font-family: var(--serif); font-weight: 500; }
+
+/* ---- The panels that slide up over these screens, finding a course from Courses, and the walk-through (Miles, 21 December
+   2026). The same panel over a screen used to set up or play a round has no .paper, so none of this reaches it. */
+
+/* A panel is a sheet of the table, with its choices as paper on it. */
+.sheet.paper { border-radius: 12px 12px 0 0; }
+.sheet.paper > h2 { font: 500 27px/1.15 var(--serif); letter-spacing: -.01em; padding: 0 2px 4px; }
+.sheet.paper > h2 small { font: 500 15px/1.35 var(--sans); color: var(--ink-2); margin-top: 4px; }
+.sheet.paper .options { border-radius: 6px; }
+/* Taking something away: the deep copper that warns, in place of paper. */
+.sheet.paper .big.danger { background: var(--lost-ink); color: var(--on-lost); box-shadow: none; }
+.sheet.paper .big:disabled { background: var(--well); color: var(--ink-2); box-shadow: none; }
+:root[data-mode="dark"] .sheet.paper { box-shadow: 0 -1px 0 rgb(255 255 255 / .16); }
+/* The number pad: keys of paper, and the number typed in the serif like every other. */
+.sheet.paper .keypad button { border-radius: 6px; font-weight: 500; }
+.sheet.paper .keypad [data-key-pressed="back"] { background: none; box-shadow: none; }
+.sheet.paper .readout b { font-weight: 400; letter-spacing: -.02em; }
+
+/* Finding a course: the state is picked from the same box as the ones typed in. A problem is paper with a copper edge. */
+main.screen[data-key="find"].paper input::placeholder { color: var(--example); opacity: 1; }
+main.screen.paper select { border-radius: 4px; background-color: var(--card); box-shadow: inset 0 0 0 1px var(--rule-2); }
+main.screen[data-key="find"].paper .big:disabled { background: var(--well); color: var(--ink-2); box-shadow: none; }
+main.screen:is([data-key="find"], [data-key="found"]).paper .note.bad { background: var(--card); box-shadow: inset 5px 0 0 var(--copper), var(--lift); }
+main.screen.paper .dock { background: linear-gradient(transparent, var(--table) 18px); }
+
+/* The walk-through: back and the dots on the cloth. */
+main.screen.paper > .tourbar { background: var(--cloth), var(--band); color: var(--on-band); }
+main.screen.paper > .tourbar .plain { color: var(--on-band); }
+main.screen.paper .dots i { background: var(--on-band-2); opacity: .6; }
+main.screen.paper .dots i.on { background: var(--on-band); opacity: 1; }
+:root[data-mode="dark"] main.screen.paper > .tourbar { box-shadow: 0 1px 0 rgb(255 255 255 / .16); }
+main.screen.paper .tourcard h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -.01em; }
+main.screen.paper .bigicon { border-radius: 12px; }
+/* The lie buttons drawn on Log each shot: paper, each with a dot of its lie's colour, the picked one filled like a switch's
+   pick (Miles, 21 December 2026, over the bright buttons and a softer set of the same). Only this drawing of them: the
+   real ones on a hole are read outdoors and keep their colours. */
+main.screen.paper .tourpiece .lie { border-radius: 6px; background: var(--card); box-shadow: var(--lift); font-weight: 600; letter-spacing: 0; }
+main.screen.paper .tourpiece .lie span { display: inline-flex; align-items: center; gap: 8px; }
+main.screen.paper .tourpiece .lie span::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--lie); }
+main.screen.paper .tourpiece .lie[aria-pressed="true"] { background: var(--go); color: var(--on-go); }
+main.screen.paper .tourpiece .lie[aria-pressed="true"] span::before { background: var(--on-go); }
+@media (max-width: 374px) { /* room for Recovery on the smallest phones */
+  main.screen.paper .tourpiece .lie span { gap: 5px; }
+  main.screen.paper .tourpiece .lie span::before { width: 9px; height: 9px; }
+}
+@media (max-width: 339px) { main.screen.paper .tourpiece .lie { font-size: 14px; } }
