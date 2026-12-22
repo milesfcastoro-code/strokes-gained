@@ -3,9 +3,9 @@ import { shortDate } from '../desktop/ui.js';
 import { issuesPage, movedTo } from '../logger/words.js';
 export function phoneApp(where = document.baseURI) {
   const moved = movedTo(new URL(where));
-  if (moved) return { href: `https://${moved.app}/`, words: moved.app };
+  if (moved) return { href: `https://${moved.app}/logger/`, words: moved.app };
   const { href, host, pathname } = new URL('../', where);
-  return { href, words: `${host}${pathname}`.replace(/\/$/, '') };
+  return { href: `${href}logger/`, words: `${host}${pathname}`.replace(/\/$/, '') };
 }
 export const WORDS = {
   fault: `Reload the page. If this comes back, take a screenshot and report it at ${issuesPage()}. Your rounds are safe.`,

@@ -1,1 +1,8 @@
-<!doctype html><meta charset="utf-8"><title>Strokes gained</title><meta http-equiv="refresh" content="0; url=logger/"><a href="logger/">Strokes gained</a>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Strokes gained</title>
+<script>
+  const says = navigator.userAgent;
+  const phone = /iPhone|iPad|iPod|Android|Mobile/.test(says) || (/Macintosh/.test(says) && navigator.maxTouchPoints > 1);
+  location.replace(phone || location.hostname.endsWith('.github.io') ? 'logger/' : 'stats/');
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=logger/"></noscript>
+<p><a href="logger/">The phone app</a></p><p><a href="stats/">The stats website</a></p>

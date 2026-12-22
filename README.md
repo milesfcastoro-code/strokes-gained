@@ -2,7 +2,7 @@
 
 A phone app for logging a round of golf and seeing where the strokes went, measured against the PGA Tour average. It's free, with nothing to install.
 
-**Open it: https://strokefolio.com/**
+**Open it on your phone: https://strokefolio.com/**
 
 Used it at the old address, milesfcastoro-code.github.io? That one still works, and your rounds are still there. Open it and tap "The app has moved" to see how to bring them over.
 
@@ -28,7 +28,7 @@ Used it at the old address, milesfcastoro-code.github.io? That one still works, 
 
 ## More on a computer
 
-**Open it: https://strokefolio.com/stats/**
+**Open it on your computer: https://strokefolio.com/** (or [strokefolio.com/stats](https://strokefolio.com/stats/) anywhere)
 
 The same rounds in full: where the strokes go, every part of the game, trends, a weekly practice plan, a handicap estimate and some golf history. There's a made-up golfer to look around with first.
 
