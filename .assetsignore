@@ -1,0 +1,9 @@
+# What Cloudflare may serve: only what is named below with a !. Everything else in this folder stays out.
+/*
+!/index.html
+!/README.md
+!/baseline
+!/engine
+!/logger
+!/shared
+!/stats

@@ -1,0 +1,10 @@
+# no-transform: the pages are sent exactly as they are here, with nothing added to them, such as a visitor counter.
+/
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/logger/
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/stats/
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
