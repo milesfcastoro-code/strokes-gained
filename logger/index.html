@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The browser's own promise about where this page can send anything: its own address, the course search (OpenGolfAPI) and Google Sheets, which sends its answers from googleusercontent.com. The two long codes are the fingerprints of the two scripts written in this page; a test says what they should be if either changes. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6DYgFCNKklYZiRo/6DQce6N3E63h0gKbbp7dopgg65E=' 'sha256-j3OZUuwBfCgmaoIi23GrXudOodcWgKAsFEmehCueSUo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.opengolfapi.org https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>Strokes gained</title>
 <meta name="author" content="Miles C and Claude">
 <meta name="theme-color" content="#f3f5f0">

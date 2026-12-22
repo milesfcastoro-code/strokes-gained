@@ -115,9 +115,15 @@ input:not([type=file]), textarea { width: 100%; min-height: 56px; padding: 10px 
 textarea { resize: none; display: block; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hint, .empty { color: var(--ink-2); font-size: 15px; }
-/* The stats website's address, to read off or copy. */
-.hint .site { color: var(--ink); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+/* A web address, to read off or copy. */
+.site { color: var(--ink); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .empty { font-size: 17px; }
+/* Steps to follow in a panel, one under the other. */
+.steps { list-style: none; counter-reset: step; display: grid; gap: 18px; padding: 0 4px; }
+.steps li { counter-increment: step; position: relative; padding-left: 38px; display: grid; gap: 4px; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--well); color: var(--ink); }
+.steps li .big { margin-top: 8px; }
+.steps p { color: var(--ink-2); }
 .note { background: var(--card); box-shadow: var(--lift); border-radius: 20px; padding: 16px 18px; }
 .note h2 { color: var(--ink); }
 .note.warn { background: var(--warn); box-shadow: 0 0 0 1px var(--warn-line); }

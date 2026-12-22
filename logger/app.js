@@ -8,13 +8,14 @@ import { pictureOfCard } from './card.js';
 import { finish as finishMotion, glide, reveal } from '../shared/motion.js';
 import { exportName, makeExport, onlyRound, readExport } from './backup.js';
 import { keyOf, post, readConnection, SheetError, sendWaiting, waitingOf } from './google-sheet.js';
+import { PACE_RANGE, settingsFrom } from './carry-over.js';
 import { blankCourse, courseId, sameHoles, withHole } from './courses.js';
 import { copyApp, isInstalled, isPhone, protectStorage, takeOver, useUpdate } from './offline.js';
 import * as log from './round.js';
 import { screen, tourCards } from './screens.js';
 import { DEFAULT_SETTINGS, latest, openStore } from './store.js';
 import { draw } from './ui.js';
-import { GROUNDS, prettyDate, ROUND_TYPES, WINDS } from './words.js';
+import { GROUNDS, movedTo, prettyDate, ROUND_TYPES, WINDS } from './words.js';
 
 // What fades in as it's scrolled to on Home and a saved round: each block below the band, and each row in a list.
 const FADING = ':scope > :not(.band, .bar, .band-bar), .list > *, .bars > div';
@@ -48,6 +49,7 @@ const state = {
   indexProblem: '',  // why the official index typed on Handicap can't be used
   reveal: false,     // a round has just been saved: bring its numbers in once
   inBrowser: isPhone() && !isInstalled(),
+  moved: movedTo(), // at the old web address: where the app is now
   // The Google Sheet backup (google-sheet.js). connection: { address, code, sheet } or null. sent: the saved versions
   // the Sheet has said it has. problem: why the last send didn't go, { kind, message }. form: what's typed to connect.
   google: { connection: null, sent: new Set(), at: null, sending: false, checking: false, problem: null, form: { address: '', code: '', problem: '' } },
@@ -273,7 +275,7 @@ async function keepCourse(course) {
   return saved;
 }
 
-const newTour = (from) => ({ at: 0, from, cards: tourCards({ inBrowser: state.inBrowser, first: from === 'first' }) });
+const newTour = (from) => ({ at: 0, from, cards: tourCards({ inBrowser: state.inBrowser, moved: state.moved, first: from === 'first' }) });
 
 /** Only a phone that has never been used: nothing saved, no round started, not already seen. A phone with rounds never sees it. */
 const tourDue = () => state.settings.tourSeen !== true && ![state.rounds, state.versions, state.drafts, state.courses].some((list) => list.length);
@@ -703,6 +705,9 @@ const taps = {
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   },
 
+  // ---- moving to the new address, from the old one only
+  moving: () => sheet('moving'),
+
   // ---- exporting
   exportAll: async () => exportFile(await store.load(), exportName()),
   exportRound: async () => exportFile(onlyRound(await store.load(), state.openRound.id), `${state.openRound.id}.json`, { all: false }),
@@ -802,16 +807,23 @@ async function exportFile(kept, name, { all = true } = {}) {
 }
 
 async function importFile(file) {
-  const found = readExport(await file.text(), await store.load());
+  const text = await file.text();
+  const before = await store.load();
+  const found = readExport(text, before);
+  // Settings first: if the rounds couldn't be written down, bringing the file in again still finds these done.
+  const settings = settingsFrom(text, before);
+  if (Object.keys(settings).length) await changeSettings(settings);
   await store.bringIn(found);
   await load();
   backUp(); // rounds brought in go to the Sheet too
+  // Rounds thrown away before they were saved come over too, but there's nothing to say about them.
   const count = (n, word) => n > 0 && `${n} ${word}${n === 1 ? '' : 's'}`;
-  const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.length, 'unfinished round')].filter(Boolean);
+  const added = [count(latest(found.rounds).length, 'round'), count(latest(found.courses).length, 'course'), count(found.drafts.filter((draft) => !draft.discarded).length, 'unfinished round')].filter(Boolean);
   const clashed = found.clashed.map((c) => (c.kind === 'course' ? `${c.course}, ${c.tees} tees` : `the round at ${c.course || 'a course with no name'} on ${prettyDate(c.date)}`));
   const left = clashed.length ? ` Changed both here and on your computer, so the file's changes to ${clashed.join('; ')} weren't brought in, and the copy here still counts.`
     : found.clashes ? ` ${found.clashes} differed from what's here, so ${found.clashes === 1 ? 'it was' : 'they were'} left alone.` : '';
-  say(`${added.length ? `Brought in ${added.join(', ')}.` : 'Nothing new in that file.'}${left}`);
+  const alsoSettings = Object.keys(settings).length ? (added.length ? ' Your settings came too.' : 'Brought in your settings.') : '';
+  say(`${added.length ? `Brought in ${added.join(', ')}.` : alsoSettings ? '' : 'Nothing new in that file.'}${alsoSettings}${left}`);
 }
 
 // ---------------------------------------------------------------- boxes that are typed in
@@ -843,7 +855,6 @@ const boxes = {
   },
 };
 
-const PACE_RANGE = [1, 6];
 const paceFits = (value) => value.trim() !== '' && Number(value) >= PACE_RANGE[0] && Number(value) <= PACE_RANGE[1];
 const paceProblem = () => `Feet in one pace is between ${PACE_RANGE[0]} and ${PACE_RANGE[1]}, so it's still ${state.settings.feetPerPace}. Nothing was changed.`;
 

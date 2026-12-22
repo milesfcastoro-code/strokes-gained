@@ -1,7 +1,9 @@
 import { html } from '../shared/html.js';
 import { shortDate } from '../desktop/ui.js';
-import { issuesPage } from '../logger/words.js';
+import { issuesPage, movedTo } from '../logger/words.js';
 export function phoneApp(where = document.baseURI) {
+  const moved = movedTo(new URL(where));
+  if (moved) return { href: `https://${moved.app}/`, words: moved.app };
   const { href, host, pathname } = new URL('../', where);
   return { href, words: `${host}${pathname}`.replace(/\/$/, '') };
 }

@@ -6,12 +6,14 @@ import { openExamples } from './examples.js';
 import { openKeep } from './keep.js';
 import { saidOf, welcome } from './welcome.js';
 import { WORDS } from './words.js';
+import { movedTo } from '../logger/words.js';
 const PREFIX = 'strokes-gained-stats:';
 const mine = await openKeep();
 let examples = null;
 let picked = {};
 let clearing = false, cleared = false;
 let empty = true;
+const moved = movedTo();
 let arrived = '';
 const settings = {
   get(name) {
@@ -41,10 +43,10 @@ function download(text, name) {
 const doing = {
   lookAround: () => look(true),
   stopLooking: () => look(false),
-  async saveBackup() {
+  async saveBackup({ said = 'saved' }) {
     const day = new Date().toLocaleDateString('en-CA');
     download(await mine.backup(Object.fromEntries(KEPT_SETTINGS.map((name) => [name, settings.get(name)]).filter(([, value]) => value !== null))), `strokes-gained-backup-${day}.json`);
-    at('saved').textContent = 'Saved to your downloads.';
+    at(said).textContent = 'Saved to your downloads.';
   },
   async clearEverything({ sure }) {
     clearing = !sure;
@@ -59,12 +61,18 @@ const doing = {
   },
   keepEverything: () => { clearing = false; draw({ keepPlace: true }); },
 };
+function movedNote() {
+  if (!moved) return '';
+  const mineHere = !examples && !empty;
+  return html`<div class="notice" role="note"><div class="wrap"><p><b>This site is at ${moved.stats} now.</b> ${mineHere && 'Your rounds here are safe. To bring them over, save a backup file, then drop it in the box there.'} <em id="carried" role="status"></em></p><span>${mineHere && html`<button data-do="saveBackup" data-said="carried">Save a backup file</button>`}<a href="https://${moved.stats}/">Open the new site</a></span></div></div>`;
+}
 function notice(name) {
+  const note = movedNote();
   if (examples) {
-    return html`<div class="notices"><div class="notice" role="note"><div class="wrap"><p><b>Example rounds.</b> A made-up golfer on made-up courses, to look around in.</p><span><a href="#/add">Add your own file</a><button data-do="stopLooking">Stop looking around</button></span></div></div></div>`;
+    return html`<div class="notices">${note}<div class="notice" role="note"><div class="wrap"><p><b>Example rounds.</b> A made-up golfer on made-up courses, to look around in.</p><span><a href="#/add">Add your own file</a><button data-do="stopLooking">Stop looking around</button></span></div></div></div>`;
   }
-  if (name === 'add' || empty) return '';
-  const said = [arrived && html`<div class="notice" role="status"><div class="wrap"><p><b>${arrived} added.</b> ${mine.lasts && "They're kept in this browser only."}</p></div></div>`,
+  if (name === 'add' || empty) return note && html`<div class="notices">${note}</div>`;
+  const said = [note, arrived && html`<div class="notice" role="status"><div class="wrap"><p><b>${arrived} added.</b> ${mine.lasts && "They're kept in this browser only."}</p></div></div>`,
     !mine.lasts && html`<div class="notice" role="note"><div class="wrap"><p><b>Nothing will be kept.</b> This browser isn't letting the site store anything, maybe because the window is private. Your rounds are gone from here when you close the page.</p></div></div>`].filter(Boolean);
   return said.length > 0 && html`<div class="notices">${said}</div>`;
 }

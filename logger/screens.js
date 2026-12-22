@@ -107,7 +107,7 @@ function categoryBars(rows, note) {
   })}<p class="hint">${note}</p></section>`;
 }
 
-function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, offline, google, versions }) {
+function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBrowser, moved, offline, google, versions }) {
   const open = drafts.filter((draft) => !draft.discarded);
   const recent = rounds.filter((round) => !round.archived).slice(0, 3);
   const level = levelIn(s);
@@ -117,9 +117,10 @@ function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBr
       ${form.rounds > 0 ? html`<p class="headline"><b class="sg" data-count="${form.total}" data-kind="gain">${gain(form.total)}</b><small>strokes gained a round, ${form.rounds === 1 ? 'your last full round' : `your last ${form.rounds} full rounds`}</small></p>`
         : !form.error && html`<p class="headline"><small>Once you've saved a full 18-hole round, your strokes gained a round shows here.</small></p>`}</header>
     ${form.error && alarm(form.error, `Your saved rounds are safe and unchanged. ${REPORT}`)}
-    ${inBrowser && html`<section class="note">${heading('Put this on your home screen first')}<p>${homeScreenSteps()} Rounds logged here in the browser won't show up in the app on your home screen.</p></section>`}
+    ${inBrowser && !moved && html`<section class="note">${heading('Put this on your home screen first')}<p>${homeScreenSteps()} Rounds logged here in the browser won't show up in the app on your home screen.</p></section>`}
     ${offline?.update && html`<button class="row" data-do="useUpdate"><span class="grow"><b>Update ready</b><small>Tap to use it now, or it'll be used next time you open the app</small></span>${icons.GO}</button>`}
     ${open.map((draft) => resumeCard(draft))}
+    ${moved && html`<section><button class="row" data-do="moving"><span class="grow"><b>The app has moved to ${moved.app}</b><small>${hasAny({ drafts, rounds, courses }) ? 'Your rounds here are safe. Tap to see how to bring them over.' : 'Tap to see how to open it there.'}</small></span>${icons.GO}</button></section>`}
     ${button('newRound', 'Start a round', { kind: 'big primary' })}
     ${form.rounds > 0 && html`<section>${heading('By part of the game', `Strokes gained a round, ${againstWho(level)}`)}
       ${categoryBars(Object.entries(CATEGORIES).map(([key, name]) => ({ key, name, value: form.byCategory[key], small: '' })), `From ${plural(form.rounds, 'full round')}.${form.rounds < 5 ? ' Early signs: a few rounds swing a lot.' : ''}`)}</section>`}
@@ -134,6 +135,9 @@ function home({ drafts, rounds, courses, settings: s, lastExport, toExport, inBr
     </nav>
     ${rounds.length > 0 && html`<p class="hint">More stats on a computer: tap Export, send the file to your computer, and open <b class="site">${statsSite()}</b> there.</p>`}` };
 }
+
+/** Whether there's anything of a golfer's on this phone to bring over. */
+const hasAny = ({ drafts, rounds, courses }) => [drafts.filter((draft) => !draft.discarded), rounds, courses].some((list) => list.length > 0);
 
 const navRow = (does, label, small, alert = false) =>
   html`<button class="row" data-do="${does}"><span class="grow"><b>${label}</b><small class="${alert ? 'alert' : ''}">${small}</small></span>${icons.GO}</button>`;
@@ -665,7 +669,7 @@ function sheetSection({ google: g, versions }) {
     <p class="hint">Saving a round, editing it, and removing it or bringing it back each add a row. Rows already there never change. A round saved with no signal goes the next time the app is open with one.</p></section>`;
 }
 
-function settings({ settings: s, offline, paceProblem, google, versions }) {
+function settings({ settings: s, offline, paceProblem, moved, google, versions }) {
   return { body: html`
     ${bar('Settings')}
     <section class="list">${navRow('tourOpen', 'How it works', 'A short walk-through of the app')}</section>
@@ -681,7 +685,7 @@ function settings({ settings: s, offline, paceProblem, google, versions }) {
     ${levelSection(s)}
     <section>${heading('Dark mode')}${choices('setSetting', { false: 'Off', true: 'On' }, s.dark === true, { name: 'dark' })}
       <p class="hint">For using the app in the evening. Light is easier to read in sunlight. Rounds are saved the same either way.</p></section>
-    <section>${heading('Backups')}<div class="list">${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
+    <section>${heading('Backups')}<div class="list">${moved && navRow('moving', `Move to ${moved.app}`, "The app's new address, and how to bring your rounds over")}${navRow('exportAll', 'Export everything', 'Send yourself a copy')}
       <label class="row file"><span class="grow"><b>Bring in an export file</b><small>Adds what's missing. Never replaces anything.</small></span>${icons.GO}<input type="file" data-in="import" accept=".json,application/json,text/plain"></label></div>
       <p class="hint">See more on a computer: export everything, send the file to your computer, and open <b class="site">${statsSite()}</b> there. The file is read in that browser and goes nowhere else.</p></section>
     ${sheetSection({ google, versions })}
@@ -698,16 +702,31 @@ const homeScreenSteps = () => (isAndroid()
   ? 'In Chrome, tap the three dots, then Add to Home screen (or Install app), and open the app from there each time.'
   : 'In Safari, tap Share, then Add to Home Screen, and open the app from there each time.');
 
+/** The same at the app's new address. Typed, not tapped: a link from here would open inside this app, where there's no home screen to add it to. */
+const openTheNewOne = ({ app }) => (isAndroid()
+  ? html`Open Chrome and type <b class="site">${app}</b>. Tap the three dots, then Add to Home screen (or Install app), and open it from there.`
+  : html`Open Safari and type <b class="site">${app}</b>. Tap Share, then Add to Home Screen, and open it from there.`);
+
 /**
  * Which cards, in order. In a phone's browser the first time, just the home screen card: the copy on the home screen
- * keeps its own rounds and settings, so it shows the rest. Opened again from Settings, every card that applies.
+ * keeps its own rounds and settings, so it shows the rest. Opened again from Settings, every card that applies. At the
+ * old address, the first time is just where the app is now, and nothing says to put this one on the home screen.
  */
-export const tourCards = ({ inBrowser, first }) => (inBrowser ? (first ? ['home'] : ['home', 'pace', 'course', 'shot', 'simplified']) : ['pace', 'course', 'shot', 'simplified']);
+export function tourCards({ inBrowser, moved = null, first }) {
+  if (first && moved) return ['moved'];
+  if (first && inBrowser) return ['home'];
+  return [...(inBrowser && !moved ? ['home'] : []), 'pace', 'course', 'shot', 'simplified'];
+}
 
 // What's drawn on a card is the real thing, shown so a tap on it does nothing, except the two boxes that are the point.
 const inert = (body) => html`<div class="tourpiece" inert aria-hidden="true">${body}</div>`;
 
 const TOUR = {
+  moved: {
+    title: 'The app has moved',
+    body: ({ moved }) => html`<p>${openTheNewOne(moved)}</p><p>This address only stays open for golfers who already have rounds here.</p>`,
+    piece: () => html`<div class="bigicon" aria-hidden="true">${isAndroid() ? icons.MORE : icons.SHARE}</div>`,
+  },
   home: {
     title: 'Put it on your home screen',
     body: () => html`<p>${homeScreenSteps()}</p><p>Rounds logged in the browser won't show up in the app on your home screen.</p>`,
@@ -749,8 +768,9 @@ function tour(state) {
   return { body: html`
     <header class="tourbar">${t.at > 0 ? html`<button class="plain" data-do="tourBack" aria-label="Back">${icons.BACK}</button>` : html`<span class="plain"></span>`}
       ${t.cards.length > 1 && html`<p class="dots" role="img" aria-label="Card ${t.at + 1} of ${t.cards.length}">${t.cards.map((_, i) => html`<i class="${i === t.at ? 'on' : ''}"></i>`)}</p>`}</header>
-    <section class="tourcard"><h1>${card.title}</h1>${card.body()}${card.piece(state)}</section>
-    <footer class="dock">${button('tourNext', last ? 'Done' : 'Next', { kind: 'big primary' })}${button('tourSkip', t.from === 'settings' ? 'Close' : 'Skip the tour', { kind: 'big' })}</footer>` };
+    <section class="tourcard"><h1>${card.title}</h1>${card.body(state)}${card.piece(state)}</section>
+    <footer class="dock">${card === TOUR.moved ? button('tourSkip', 'Use it here anyway', { kind: 'big' })
+      : html`${button('tourNext', last ? 'Done' : 'Next', { kind: 'big primary' })}${button('tourSkip', t.from === 'settings' ? 'Close' : 'Skip the tour', { kind: 'big' })}`}</footer>` };
 }
 
 // ---------------------------------------------------------------- when something's wrong
@@ -768,6 +788,18 @@ const sheetTitle = (title, small = '') => html`<h2>${title}${small && html`<smal
 const option = (does, label, small = '', data = {}, kind = '') => html`<button class="option ${kind}" data-do="${does}" ${attributes(data)}><b>${label}</b>${small && html`<small>${small}</small>`}</button>`;
 
 const SHEETS = {
+  // Only at the old web address (SPEC.md R80), from Home and Settings.
+  moving: ({ moved, drafts, rounds, courses, google }) => (hasAny({ drafts, rounds, courses })
+    ? html`${sheetTitle('Bring your rounds over', `The app is at ${moved.app} now`)}
+      <ol class="steps">
+        <li><b>Export from here</b><p>Save the file to your phone${isAndroid() ? '' : ': choose Save to Files'}.</p>${button('exportAll', 'Export', { kind: 'big primary' })}</li>
+        <li><b>Open the new one</b><p>${openTheNewOne(moved)}</p></li>
+        <li><b>Bring the file in</b><p>In the new one, tap Settings, then Bring in an export file, and pick the file.</p></li>
+      </ol>
+      ${google.connection && html`<p class="hint">Then connect your Google Sheet there too, in Settings. No round is added to it twice.</p>`}
+      <p class="hint">Your rounds stay here as well. Check they're all in the new one, then log new rounds there. Keep this app: deleting it can delete the rounds in it.</p>
+      ${button('closeSheet', 'Close', { kind: 'big' })}`
+    : html`${sheetTitle('Open the new one', `The app is at ${moved.app} now`)}<p>${openTheNewOne(moved)}</p>${button('closeSheet', 'Close', { kind: 'big' })}`),
   penalties: ({ draft }) => {
     const h = currentHole(draft);
     const shot = h.shots.at(-1);

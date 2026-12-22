@@ -8,11 +8,22 @@ export const WINDS = { calm: 'Calm', moderate: 'Moderate', strong: 'Strong' };
 export const GROUNDS = { firm: 'Firm', normal: 'Normal', soft: 'Soft' };
 export const PENALTY_NAMES = { water: 'Water or unplayable', ob: 'OB or lost, replayed', drop: 'OB or lost, drop rule', other: 'Other penalty' };
 
+/** The app's own web address (Miles, 22 December 2026). hosting/wrangler.jsonc has it too, and a test checks they agree. */
+export const OUR_ADDRESS = 'strokefolio.com';
+
 /**
- * The project's Issues page on GitHub, worked out from where the app is hosted, so the address isn't written into the
+ * Where the app and the website are now, without the https, to type. Only at the old address on GitHub, which keeps
+ * working with the rounds kept there (SPEC.md R80); anywhere else there's nowhere to move to, so null.
+ */
+export const movedTo = (where = globalThis.location) => (where?.hostname?.endsWith('.github.io') ? { app: OUR_ADDRESS, stats: `${OUR_ADDRESS}/stats` } : null);
+
+/**
+ * Where to report a fault. At our own address that's strokefolio.com/report, which goes to the project's Issues page on
+ * GitHub (hosting/redirects). At the old one it's the Issues page itself, worked out from where the app is hosted, so the address isn't written into the
  * app's files (the published files hold nothing with a name in it beyond the page's own address).
  */
 export function issuesPage(where = globalThis.location) {
+  if (where?.hostname === OUR_ADDRESS) return `${OUR_ADDRESS}/report`;
   const user = /^([\w-]+)\.github\.io$/.exec(where?.hostname ?? '')?.[1];
   const repo = where?.pathname?.split('/')[1];
   return user && repo ? `github.com/${user}/${repo}/issues` : "the project's Issues page on GitHub";

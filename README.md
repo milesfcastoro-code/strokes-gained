@@ -2,7 +2,9 @@
 
 A phone app for logging a round of golf and seeing where the strokes went, measured against the PGA Tour average. It's free, with nothing to install.
 
-**Open it: https://milesfcastoro-code.github.io/strokes-gained/**
+**Open it: https://strokefolio.com/**
+
+Used it at the old address, milesfcastoro-code.github.io? That one still works, and your rounds are still there. Open it and tap "The app has moved" to see how to bring them over.
 
 ## First time
 
@@ -11,7 +13,7 @@ A phone app for logging a round of golf and seeing where the strokes went, measu
    - Android: open the link in Chrome, tap the three dots, then Add to Home screen (or Install app).
 2. A short walk-through opens the first time. It covers measuring your pace, finding your course, logging a shot and Simplified mode (fewer taps). You can skip it, and open it again from Settings, under How it works.
 3. Strokes gained is measured against the PGA Tour average, so minus numbers are normal. Settings has other levels.
-4. If something goes wrong, close the app and open it again. Your saved rounds are kept. If it comes back, take a screenshot and report it on this page's Issues tab.
+4. If something goes wrong, close the app and open it again. Your saved rounds are kept. If it comes back, take a screenshot and report it at [strokefolio.com/report](https://strokefolio.com/report), which goes to this page's Issues tab.
 
 ## What it does
 
@@ -20,13 +22,13 @@ A phone app for logging a round of golf and seeing where the strokes went, measu
 - Works with no signal. If the phone closes the app mid-hole, it reopens on the same spot.
 - Asks about likely mistakes before a round is saved, like a missing penalty or a distance with a digit left out.
 - Finds your course online and fills in every hole, the rating and the slope, then estimates your handicap.
-- Keeps your rounds on your phone. There are no accounts, ads or tracking. Finding a course sends only what you search for, never where you are.
-- Shows every stat on a computer too, on the [stats website](https://milesfcastoro-code.github.io/strokes-gained/stats/), below.
+- Keeps your rounds on your phone. There are no accounts, ads or tracking. Finding a course sends only what you search for, never where you are, and the page tells the browser to refuse contact with anywhere but its own address, the course search and Google Sheets.
+- Shows every stat on a computer too, on the [stats website](https://strokefolio.com/stats/), below.
 - Advanced: can back up every saved round to your own Google Sheet, through a small script you set up in the Sheet. Export does the same job by hand. A round saved with no signal goes later, and each version of a round is added exactly once, even when the signal drops mid-send.
 
 ## More on a computer
 
-**Open it: https://milesfcastoro-code.github.io/strokes-gained/stats/**
+**Open it: https://strokefolio.com/stats/**
 
 The same rounds in full: where the strokes go, every part of the game, trends, a weekly practice plan, a handicap estimate and some golf history. There's a made-up golfer to look around with first.
 

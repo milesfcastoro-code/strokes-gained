@@ -1,10 +1,10 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = 'c5dd92d9982f';
+const VERSION = '6cc201ab5b1e';
 const FILES = {
-  "index.html": "9dbab133271fb037406374f3ba4751c764ccf208a7fc9b9118e8f6b2c952d9be",
-  "style.css": "f0cc8a478e7b2a8df0112158b4b8d597c654b23648878c6d6018f35adf94fd8d",
+  "index.html": "77d1d25cc0cf00bb26e4cc62ce7698d231883c9b3a579c4534d8d00786ddc886",
+  "style.css": "bab80d2677d4956c960748dd59d5093feee3ad3aba360241b37cb443bfebc268",
   "look.css": "7e463ee831b96ea0b0bde6a47456d61cd0927a3aac83b848dc32e14a01b74c1a",
   "manifest.webmanifest": "d7f24f74022b647be2e001366301609c9c335c630432a777ec7b00fa783509d6",
   "fonts/fraunces.woff2": "700201994fadcc9632a6e958071872e3b8b385b9d764aaba55fa03ef174e52f2",
@@ -14,18 +14,19 @@ const FILES = {
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "194a0068bb5e0311dc74b8e82963c2c65d80a8d215eb14de59d4a2992593707c",
+  "app.js": "72fccdfcf34f550d70dc8a3fdab8d1be1e7837298e239e7badbf5f60d9019f6f",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "card.js": "e8e50cf327b4c0a48dc33fdf65ac58a5dfb201348b50e49187d10121406114a8",
+  "carry-over.js": "ae1d9298e366cf02a6b246768c1caa5844812e907692a9baecabfd441e457608",
   "courses.js": "5c0cc60ba97d68b3bb4b8adf285555f5a054d6abca4f68638eb84afe3c10647e",
   "google-sheet.js": "93770fcc7242669ece91d1f922dfc29f1a65fc2180e9fe5f516f4e3402b2df28",
   "icons.js": "37b75e844c713a459381edb19c8e8d73b0207a0b14b1b6d2b12d4f1665e85bc5",
   "offline.js": "ae3cd6e2058ddf3b66532b369881948f00897f83c9cc16534c3a1b9d7e15e302",
   "round.js": "a178ad3911ec27fc96abd8a16cd7a7f7c5eca819763f9e1a1d9b221c2bae4694",
-  "screens.js": "eb17703235a12f6cd061b3d192921fc1c7cdd7c16744e3742fcd2d26ef660af2",
+  "screens.js": "f7e8ca35eb14693bbe5bd1a9b43384b6c450aac4230df55a9ff312698a88da95",
   "store.js": "812deaf6d577bcbe68354fa48cdc0e8f7fb9945f20f05cd04e382fc67e8c30e8",
   "ui.js": "7b78955334b5063463db92a7e8be8157be6e480714af04f32e344aa41f3de756",
-  "words.js": "5b82c8e381264124140d383205e7ee88d2a6902d142886fda95deea3d3508368",
+  "words.js": "1f6b490ab389379810adcc653b114143f4b6eba00739aa037ff4968d5c392cae",
   "../engine/index.js": "d18208f4357e73351ea0b988a199896bb2ef3d157c15ea536dc13ae95ac3172f",
   "../engine/expected.js": "61d8b8b361d937587e389b0fc95758c4de253347cb6c324effd928a93e8dacd0",
   "../engine/scoring.js": "481223a24c95f21896c7eb8e394c096883630b4f1cd776454507d8d5ff051ce2",
