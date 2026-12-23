@@ -130,8 +130,16 @@ function keep(changed) {
 // Rounds whose latest change hasn't been written down yet, because saving isn't working.
 const unsaved = new Map();
 let retry;
+// Unfinished rounds being saved as finished ones right now, by id: each is over once that save has worked or failed.
+const finishing = new Map();
 
 async function saveDraft(draft) {
+  // Written behind that save, it would put back what the save cleared away, and the saved round would come back as
+  // unfinished. So wait for it: if it worked there's nothing left to write, and if it didn't, this is still needed.
+  if (finishing.has(draft.id)) {
+    await finishing.get(draft.id);
+    if (!state.drafts.some((d) => d.id === draft.id)) return;
+  }
   clearTimeout(retry);
   try {
     await store.saveDraft(draft);
@@ -149,7 +157,13 @@ async function saveDraft(draft) {
 
 async function saveAgain() {
   if (state.replaced) return;
-  for (const draft of [...unsaved.values()]) await saveDraft(draft);
+  for (const id of [...unsaved.keys()]) {
+    // Looked at again for each one: while the last was being written, this one may have been written, saved or changed.
+    // A change made since is the one to write, or this would land on top of it.
+    const waiting = unsaved.get(id);
+    const now = state.drafts.find((d) => d.id === id);
+    if (waiting) await saveDraft(now?.rev > waiting.rev ? now : waiting);
+  }
   show();
 }
 
@@ -167,16 +181,16 @@ const byDate = (a, b) => (a.date === b.date ? (a.savedAt < b.savedAt ? 1 : -1) :
 
 /** Save a version of a round, then start it on its way to the Google Sheet. { sending } is how that went, never waited for here. */
 async function keepRound(round, { finishesDraft }) {
-  await (finishesDraft ? store.saveRound(round) : store.addRound(round));
-  state.rounds = latest([...state.rounds, round]).sort(byDate);
-  if (!state.versions.some((v) => keyOf(v) === keyOf(round))) state.versions.push(round);
-  const sending = backUp();
-  if (finishesDraft) {
+  const saving = !finishesDraft ? store.addRound(round) : store.saveRound(round).then(() => {
     state.drafts = state.drafts.filter((d) => d.id !== round.id);
     unsaved.delete(round.id);
     if (!unsaved.size) state.trouble = null;
-  }
-  return { sending };
+  });
+  if (finishesDraft) finishing.set(round.id, saving.catch(() => {}).then(() => finishing.delete(round.id)));
+  await saving;
+  state.rounds = latest([...state.rounds, round]).sort(byDate);
+  if (!state.versions.some((v) => keyOf(v) === keyOf(round))) state.versions.push(round);
+  return { sending: backUp() };
 }
 
 // ---------------------------------------------------------------- the Google Sheet (google-sheet.js, SPEC.md R33)
@@ -905,6 +919,7 @@ async function attempt(action) {
 app.addEventListener('click', (event) => {
   const target = event.target.closest('[data-do]');
   if (!target || target.disabled || performance.now() - shownAt < SETTLE) return;
+  if (finishing.size) return; // a round is being saved as it stands: nothing changes it, or leaves it, until that's over
   state.toast = '';
   attempt(() => taps[target.dataset.do](target.dataset));
 });

@@ -1,7 +1,7 @@
 // The app's copy of itself, so it opens with no signal. build.mjs turns this into worker.js, filling in the two lines
 // below: every file the app needs with a fingerprint of what's in it, and a version made from all of them.
 
-const VERSION = '6cc201ab5b1e';
+const VERSION = '5dbf9e4260b7';
 const FILES = {
   "index.html": "77d1d25cc0cf00bb26e4cc62ce7698d231883c9b3a579c4534d8d00786ddc886",
   "style.css": "bab80d2677d4956c960748dd59d5093feee3ad3aba360241b37cb443bfebc268",
@@ -14,7 +14,7 @@ const FILES = {
   "icon-180.png": "8c5f65b27d8ba4642596ebf2998c80cbc619911827da88d36537d77dcac6b723",
   "icon-192.png": "c515e69a9e2a5eb7a7a5f21069ad207537404ddd34ff54e358022cb2924727a0",
   "icon-512.png": "23e3973d0f0796ead700469f2ed618bec666e7f30f1d5daca551f14ee31eca7d",
-  "app.js": "72fccdfcf34f550d70dc8a3fdab8d1be1e7837298e239e7badbf5f60d9019f6f",
+  "app.js": "4edec020a9938481ab20af698716020af93831cd2455c7cadd7c0242f28fd5b5",
   "backup.js": "893060a0c527982a4f318fb44e5138c284fdcb9827407c98229c88793534f9a4",
   "card.js": "e8e50cf327b4c0a48dc33fdf65ac58a5dfb201348b50e49187d10121406114a8",
   "carry-over.js": "ae1d9298e366cf02a6b246768c1caa5844812e907692a9baecabfd441e457608",
